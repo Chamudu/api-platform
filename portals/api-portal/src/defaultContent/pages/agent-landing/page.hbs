@@ -56,6 +56,7 @@
     {{> agent-what-it-does }}
     {{#if agentView.accessTabs.length}}{{> agent-access }}{{/if}}
     {{/if}}
+    {{#if capabilityOffer.length}}{{> agent-capability-offer}}{{/if}}
   </div>
   {{!-- A sidebar only when it has something, as on API pages. About goes above the plans, as
         MCP puts its connection card above them, so a long plan list can't push it out of sight. --}}

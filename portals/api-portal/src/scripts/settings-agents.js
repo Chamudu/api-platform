@@ -243,8 +243,11 @@
   }());
 
   // ── Wizard state ─────────────────────────────────────────────────────────
-  var STEPS = 4;
-  // Interfaces, Details, Skills and identity, Assets: the same steps when adding and editing.
+  // Interfaces, Details, Skills and identity, Assets, and Pricing when monetization is on: the
+  // same steps when adding and editing. Pricing is last so the others keep their numbers.
+  var STEPS = panel.querySelectorAll('#cfg-agents-wizard .cfg-wizard-step').length;
+  var ASSETS_STEP = 3;
+  var PRICING_STEP = 4;
   function lastStep() { return STEPS - 1; }
   var state = null;
 
@@ -273,6 +276,7 @@
 
   function openWizard(agent) {
     state = freshState(agent);
+    if (window.agentMeteringEditor) window.agentMeteringEditor.reset(agent, allPlans);
     var f = state.form;
     el('ag-wz-title').textContent = agent ? 'Edit Agent' : 'Add Agent';
     setVal('ag-name', f.displayName);
@@ -517,7 +521,10 @@
   }
   var UNREAD = 'unread';
   async function renderCardSkills() {
+    var opened = state;
+    var selected = fileOf('ag-a2a-file');
     var skills = await cardSkills();
+    if (!state || state !== opened || selected !== fileOf('ag-a2a-file') || !cardInForce()) return;
     var list = el('ag-card-skills-list');
     list.innerHTML = '';
     if (skills === UNREAD) {
@@ -540,10 +547,15 @@
     skills.forEach(function (skill) {
       var li = document.createElement('li');
       li.className = 'ag-card-skill';
+      // The name on the left, and (with monetization on) "Use as capability" on the right.
+      var head = document.createElement('div');
+      head.className = 'ag-card-skill-head';
       var name = document.createElement('p');
       name.className = 'ag-card-skill-name';
       name.textContent = (skill && (skill.name || skill.id)) || 'Unnamed skill';
-      li.appendChild(name);
+      head.appendChild(name);
+      if (window.agentMeteringEditor) window.agentMeteringEditor.importButton(head, skill);
+      li.appendChild(head);
       if (skill && skill.description) {
         var desc = document.createElement('p');
         desc.className = 'ag-card-skill-desc';
@@ -777,6 +789,10 @@
         });
       }
     }
+    if (step === PRICING_STEP && window.agentMeteringEditor) {
+      var problem = window.agentMeteringEditor.problem();
+      if (problem) problems.push({ target: el('ag-capabilities'), message: problem, after: true });
+    }
     return problems;
   }
 
@@ -820,6 +836,7 @@
       REST: Boolean(form.rest) && (Boolean(fileOf('ag-rest-file')) || state.form.hasFile.REST),
     };
     var doc = Doc.applyForm(state.agent ? state.agent.document : null, form, inForce);
+    if (window.agentMeteringEditor) window.agentMeteringEditor.save(doc);
     var fd = new FormData();
     fd.append('metadata', JSON.stringify(doc));
     // A file goes only with its part; a part left unticked loses its stored file.
@@ -879,7 +896,6 @@
   }
 
   async function reopenAfterContentError(handle, saved, contentError) {
-    var step = state.step;
     try {
       openWizard(await getAgent(handle));
     } catch (e) {
@@ -887,7 +903,7 @@
       window.location.reload();
       return;
     }
-    goTo(step);
+    goTo(ASSETS_STEP);
     setAssetsMode('import');
     el('ag-content-error').textContent = 'Not uploaded: ' + contentError;
     show('ag-content-error', true);

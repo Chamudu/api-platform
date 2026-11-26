@@ -1,0 +1,29 @@
+<section class="aov-section" aria-labelledby="agent-offer-title">
+  <div class="aov-section-header">
+    <h2 class="aov-section-title" id="agent-offer-title">Capabilities &amp; pricing</h2>
+  </div>
+  {{#each capabilityOffer}}
+  <details class="mc-accordion agent-skill-accordion" open>
+    <summary class="mc-accordion-head open"><strong>{{name}}</strong></summary>
+    <div class="mc-accordion-body">
+      <code>{{id}}</code>
+      {{#if description}}<p class="mc-accordion-desc">{{description}}</p>{{/if}}
+      {{#if outcomes.length}}
+      <h3 class="mc-accordion-meta-key">Reported outcomes</h3>
+      <dl>{{#each outcomes}}<dt>{{name}} <code>{{id}}</code></dt><dd>{{description}}</dd>{{/each}}</dl>
+      {{/if}}
+      {{#if rates.length}}
+      <h3 class="mc-accordion-meta-key">Plan price preview</h3>
+      <p>Capability billing is pending. These rates show the publisher’s proposed terms.</p>
+      <noscript>Enable JavaScript to change the example report count.</noscript>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th scope="col">Plan</th><th scope="col">Count meter</th><th scope="col">Reports counted</th><th scope="col">Rate</th><th scope="col">Example reports</th><th scope="col">Estimated cost</th></tr></thead>
+        <tbody>{{#each rates}}<tr><td>{{plan}}</td><td>{{meter}}</td><td>{{#if outcome}}{{outcome}}{{else}}Every report for this capability{{/if}}</td><td>{{#if tiered}}{{model}}<ol>{{#each tiers}}<li>{{#if upTo}}Through {{upTo}} reports{{else}}Remaining reports{{/if}}: {{../currency}} {{amount}} each</li>{{/each}}</ol>{{else}}{{currency}} {{amount}} per report{{/if}}</td><td><input type="number" min="0" max="1000000" step="1" value="1" aria-label="Example report count for {{plan}}, {{meter}}" data-offer-amount="{{amount}}" data-offer-currency="{{currency}}"{{#if tiered}} data-offer-model="{{model}}" data-offer-tiers="{{json tiers}}"{{/if}}></td><td><output></output></td></tr>{{/each}}</tbody>
+      </table></div>
+      {{else}}
+      <p>No capability rate has been specified.</p>
+      {{/if}}
+    </div>
+  </details>
+  {{/each}}
+</section>

@@ -48,6 +48,13 @@ const fs = require('fs');
 const sampleAgentLoader = require('../utils/sampleAgentLoader');
 const yaml = require('../utils/yaml');
 
+const agentMetering = require('../scripts/agent-metering');
+
+function discoverableCapabilities(agent) {
+    return config.monetization.disabled ? [] : agentMetering.publicCapabilities(agent?.annotations);
+}
+
+
 const AGENT = constants.API_TYPE.AGENT;
 // Listing quick filters: an interface type, or "Run it yourself" (LOCAL).
 const KIND_FILTERS = new Set(['A2A', 'REST', 'EVENT', 'LOCAL']);
@@ -95,7 +102,8 @@ function toCard(api) {
         protocols: protocolsOf(agent),
         skillNames: skills.map((skill) => skill?.name).filter(Boolean),
         skillTexts: skills.flatMap((skill) => [skill?.name, skill?.description, ...(skill?.tags || [])])
-            .filter((text) => typeof text === 'string' && text),
+            .filter((text) => typeof text === 'string' && text)
+            .concat(discoverableCapabilities(agent).flatMap(cap => [cap.name, cap.id, cap.description])),
     };
 }
 
@@ -429,6 +437,11 @@ const loadAgent = async (req, res, next) => {
             isAuthenticated: req.isAuthenticated(),
             apiMetadata: metadata,
             agentView: viewModel,
+            capabilityOffer: discoverableCapabilities(metadata.agent).map(cap => ({
+                ...cap, rates: cap.rates.map(rate => ({
+                    ...rate, tiered: ['Volume', 'Graduated'].includes(rate.model),
+                })),
+            })),
             subscriptionPlans,
             subscriptions,
             hasPaidPlans: subscriptionPlans.some((plan) => plan.paid),

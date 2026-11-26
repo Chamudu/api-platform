@@ -16,6 +16,7 @@
  * under the License.
  */
 'use strict';
+const { reportFields } = require('../scripts/agent-metering');
 
 /*
  * Display text for meters and prices, shared by the settings page and the API pages: "Requests",
@@ -61,6 +62,7 @@ const TOKEN_EVENT_KEYS = Object.freeze([
 ]);
 
 // Our gateway's event fields, which the meter form offers as filter properties with these names.
+// Fields offered as filter properties, including the agent report preview's proposed event fields.
 const FILTER_PRESETS = Object.freeze([
     Object.freeze({ field: 'Status code', eventKey: 'response.status' }),
     Object.freeze({ field: 'HTTP method', eventKey: 'request.verb' }),
@@ -69,6 +71,7 @@ const FILTER_PRESETS = Object.freeze([
     Object.freeze({ field: 'MCP method', eventKey: 'metadata.mcpAnalytics.jsonRpcMethod' }),
     Object.freeze({ field: 'Tool', eventKey: 'metadata.mcpAnalytics.capabilityName' }),
     ...TOKEN_EVENT_KEYS.map((k) => Object.freeze({ field: k.label, eventKey: k.key })),
+    ...reportFields,
 ]);
 
 /** What a token key reads as: its suggestion's label ("Prompt tokens"), or the key itself. */

@@ -3162,6 +3162,8 @@
 .ag-card-skills-list { list-style: none; margin: 0; padding: 0; }
 .ag-card-skill, .ag-card-skills-empty { padding: 14px 16px; }
 .ag-card-skill + .ag-card-skill { border-top: 1px solid var(--border, #dfe3ea); }
+.ag-card-skill-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ag-card-skill-head > .cfg-btn-secondary { flex: none; margin: -3px 0; padding: 4px 12px; font-size: .75rem; white-space: nowrap; }
 .ag-card-skill-name { margin: 0; font-size: .875rem; font-weight: 600; color: var(--text-strong); }
 .ag-card-skill-desc { margin: 4px 0 0; font-size: .8125rem; color: var(--text-muted); line-height: 1.45; }
 .ag-card-skill-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -3178,3 +3180,101 @@ td.ag-kinds { white-space: nowrap; }
 .ag-type-badge--event { background: var(--warning-surface); color: var(--warning); }
 .ag-type-badge--local,
 .ag-type-badge--other { background: var(--surface-sunken); color: var(--text-muted); }
+
+
+/* Business capabilities & pricing editor (settings-agent-metering.js). Fields are
+   <label class="cfg-form-group"> wrappers, so the generic `.cfg-form-group label`
+   rule does not reach their text; it is restated here. */
+.ag-offer-group {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--white);
+}
+.ag-offer-group .ag-offer-group { background: var(--surface-sunken); margin: 14px 0 0; }
+.ag-offer-group legend {
+  float: none;
+  width: auto;
+  padding: 0 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.ag-offer-group label.cfg-form-group {
+  display: block;
+  margin: 0 0 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.ag-offer-group label.cfg-form-group .cfg-form-input { display: block; margin-top: 8px; font-weight: 400; }
+.ag-offer-group .cfg-form-grid > label.cfg-form-group,
+.ag-offer-group .ag-outcome-row > label.cfg-form-group { margin-bottom: 0; }
+.ag-offer-group .cfg-form-grid { margin-bottom: 14px; }
+.ag-offer-group .cfg-field-hint { display: block; margin-top: 6px; font-weight: 400; }
+.ag-offer-group > button { margin: 4px 8px 0 0; }
+.ag-offer-group details { margin: 4px 0 12px; }
+.ag-offer-group summary { cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--primary); }
+.ag-offer-group pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+}
+#ag-capabilities { margin-bottom: 12px; }
+#ag-add-capability { margin-top: 4px; }
+.ag-offer-visibility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+#ag-offer-status:empty { display: none; }
+
+/* An outcome: name, ID and meaning on one line, with its remove button. */
+.ag-outcome-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.ag-offer-group .ag-outcome-row > button { margin: 0 0 4px; }
+
+/* Price grid: a row per report scope, a column per plan; scrolls sideways with many plans. */
+.ag-price-grid-wrap { overflow-x: auto; margin: 4px 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+.ag-price-grid { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.ag-offer-group .ag-price-grid-hint { margin: 0 0 8px; }
+.ag-price-grid th,
+.ag-price-grid td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.ag-price-grid tbody tr:last-child > * { border-bottom: none; }
+.ag-price-grid thead th { font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.ag-price-grid tbody th { font-weight: 600; color: var(--text-strong); min-width: 140px; padding-top: 14px; }
+.ag-price-grid tbody th code { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.ag-price-grid .ag-price-missing { color: var(--danger); }
+/* A cell: its model dropdown, then a price, or a line per tier ("up to" bound, price, remove). */
+.ag-price-cell { display: flex; flex-direction: column; gap: 6px; min-width: 11.5rem; }
+.ag-price-cell .cfg-form-input { padding: 7px 10px; font-size: 0.8125rem; }
+.ag-price-cell .ag-price-model { width: 100%; }
+.ag-price-cell .ag-price-input[aria-invalid="true"] { border-color: var(--danger); }
+.ag-price-cell .cfg-form-input:disabled { background: var(--surface-sunken); cursor: not-allowed; }
+.ag-tier-line { display: flex; align-items: center; gap: 6px; }
+.ag-tier-line .ag-price-input { flex: 1 1 0; min-width: 0; }
+.ag-tier-line .ag-tier-label { flex: 1 1 0; font-size: 0.75rem; color: var(--text-muted); }
+.ag-tier-line .ag-tier-x { flex: none; width: 28px; height: 28px; }
+.ag-price-cell .ag-tier-add { align-self: flex-start; margin: 0; font-size: 0.75rem; }
+.ag-price-cell button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 640px) {
+  .ag-outcome-row { grid-template-columns: 1fr; }
+}

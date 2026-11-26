@@ -98,7 +98,7 @@
         </div>
         </div><!-- /#cfg-agents-list -->
 
-        <!-- Agent wizard: Interfaces, Details, Skills and identity, Assets; the same steps when adding and editing. -->
+        <!-- Agent wizard: Interfaces, Details, Skills and identity, Assets, and Pricing when monetization is on; the same steps when adding and editing. -->
         <div id="cfg-agents-wizard" style="display:none;">
           <a href="#" class="cfg-wizard-back" id="ag-wz-back-link"><i class="bi bi-arrow-left"></i> Back to Agents</a>
           <h2 class="cfg-panel-title" id="ag-wz-title" style="margin:14px 0 0;">Add Agent</h2>
@@ -111,6 +111,10 @@
             <div class="cfg-step" data-ag-step="2"><span class="cfg-step-circle">3</span><span class="cfg-step-label">Skills and identity</span></div>
             <div class="cfg-step-connector"></div>
             <div class="cfg-step" data-ag-step="3"><span class="cfg-step-circle">4</span><span class="cfg-step-label">Assets</span></div>
+            {{#if showMonetization}}
+            <div class="cfg-step-connector"></div>
+            <div class="cfg-step" data-ag-step="4"><span class="cfg-step-circle">5</span><span class="cfg-step-label">Pricing</span></div>
+            {{/if}}
           </div>
 
           <!-- Step 1: Interfaces. First, so an Agent Card can fill the details. -->
@@ -385,6 +389,7 @@
               </div>
               <ul class="ag-card-skills-list" id="ag-card-skills-list"></ul>
             </section>
+
             <section class="cfg-form-card" id="ag-sec-model">
               <div class="cfg-form-card-head">
                 <h3 class="cfg-form-card-title">Model and identity</h3>
@@ -446,6 +451,25 @@
               </div>
             </div>
           </div>
+
+          {{#if showMonetization}}
+          <!-- Step 5: Capabilities and pricing. Last, so the step numbers stay the same when monetization is off. -->
+          <div class="cfg-wizard-step" id="ag-wstep-4" style="display:none; max-width:720px;">
+            <p class="cfg-wstep-desc">The business capabilities this agent offers, the outcomes it reports, and a preview price for each plan. Everything here is optional.</p>
+            <section class="cfg-form-card" id="ag-metering">
+              <div class="cfg-form-card-head">
+                <h3 class="cfg-form-card-title">Capabilities &amp; pricing</h3>
+                <p class="cfg-form-card-desc">Each capability counts reports with one count meter from Settings → Meters. Price every report, or each outcome separately, per plan.</p>
+              </div>
+              <div id="ag-capabilities"></div>
+              <button type="button" class="cfg-btn-secondary cfg-btn-sm" id="ag-add-capability"><i class="bi bi-plus-lg"></i> Add capability</button>
+              <label class="ag-offer-visibility">
+                <input type="checkbox" id="ag-show-offer">Show these capabilities and prices on the agent page.
+              </label>
+              <p id="ag-offer-status" class="cfg-form-card-desc" role="status"></p>
+            </section>
+          </div>
+          {{/if}}
 
           <div class="ag-errors" id="ag-wz-errors" role="alert" style="display:none;"></div>
 

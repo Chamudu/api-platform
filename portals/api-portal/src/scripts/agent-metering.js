@@ -30,13 +30,20 @@
   const validText = (value, limit) => typeof value === 'string' && value.trim().length > 0
     && value.length <= limit && value.trim() === value;
   const validDescription = value => typeof value === 'string' && value.length <= 4096;
+  // IDs are the values a report carries and a meter filters on, so they stay plain.
+  const ID = /^[a-z0-9][a-z0-9._-]{0,127}$/;
+  const toId = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 128).replace(/-+$/, '');
 
   function checkEntries(entries, kind, limit) {
     if (!Array.isArray(entries) || entries.length > limit) return 'Use up to ' + limit + ' ' + kind + ' entries.';
     const ids = new Set();
     for (const item of entries) {
-      if (!item || !validText(item.id, 128) || !validText(item.name, 256) || !validDescription(item.description)) {
-        return 'Give each ' + kind + ' an ID (up to 128 characters), a name (up to 256) and a description of up to 4096 characters.';
+      if (!item || !validText(item.name, 256) || !validDescription(item.description)) {
+        return 'Give each ' + kind + ' a name (up to 256 characters) and a description of up to 4096 characters.';
+      }
+      if (typeof item.id !== 'string' || !ID.test(item.id)) {
+        return 'Give each ' + kind + ' an ID of up to 128 lowercase letters, digits, dots, hyphens or underscores, starting with a letter or digit.';
       }
       if (ids.has(item.id)) return 'Each ' + kind + ' needs a unique ID.';
       ids.add(item.id);
@@ -126,7 +133,7 @@
   }
 
   const api = {
-    read, write, validate, publicCapabilities, meterFields, reportFields,
+    key, read, write, validate, publicCapabilities, meterFields, reportFields, toId,
     validAmount: money, priceProblem: pricingProblem,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

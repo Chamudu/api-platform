@@ -46,6 +46,7 @@
 const constants = require('../utils/constants');
 const yaml = require('../utils/yaml');
 const { ValidationError, CustomError } = require('../utils/errors/customErrors');
+const agentMetering = require('../scripts/agent-metering');
 
 const { API, EVENT, LOCAL } = constants.AGENT_USE_TYPES;
 const { A2A, REST } = constants.AGENT_INTERFACE_TYPES;
@@ -395,6 +396,34 @@ function validateMetadata(problems, metadata) {
     }
 }
 
+// Capability prices (Settings → Agents → Pricing), stored as one annotation: the editor's own
+// rules, and prices only for plans this agent offers. With monetization off the editor is hidden
+// and the annotation is not shown anywhere, so it is kept as it is rather than blocking a save:
+// the caller passes `checkMetering` only while monetization is on.
+function validateMetering(problems, annotations, plans) {
+    if (!isPlainObject(annotations)
+        || !Object.hasOwn(annotations, agentMetering.key)) {
+        return;
+    }
+    const field = `metadata.annotations.${agentMetering.key}`;
+    let offer;
+    try {
+        offer = JSON.parse(annotations[agentMetering.key]);
+    } catch {
+        problems.invalid(field);
+        return;
+    }
+    const problem = agentMetering.validate(offer);
+    if (problem) {
+        problems.add(`Field '${field}' is invalid. ${problem}`);
+        return;
+    }
+    const offered = new Set(Array.isArray(plans) ? plans : []);
+    if (offer.capabilities.some((cap) => cap.rates.some((rate) => !offered.has(rate.plan)))) {
+        problems.add(`Field '${field}' prices a plan this agent does not offer. Add the plan to spec.subscriptionPlans, or remove its prices.`);
+    }
+}
+
 function validateListing(problems, spec) {
     checkString(problems, spec.displayName, 'spec.displayName', LIMITS.displayName);
     checkVersionLike(problems, spec.version, 'spec.version', LIMITS.version);
@@ -545,6 +574,7 @@ function validateInterface(problems, entry, at) {
  *        definition files by upload field (a2aDefinition, restDefinition, eventDefinition, localDefinition)
  * @param {object} options
  * @param {number} options.maxDefinitionBytes  size limit for one definition file
+ * @param {boolean} [options.checkMetering]   check the capability-pricing annotation (monetization on)
  * @param {{definitions?: Object<string, {card?: object|null}>}} [options.existing]
  *        on update: the definitions stored, by content type (AGENT_CARD, ...)
  * @returns {{metadata: object, spec: object, types: string[], interfaces: object[], skills: object[]|undefined,
@@ -552,7 +582,7 @@ function validateInterface(problems, entry, at) {
  *          `definitions` are the uploads to store ({docType, fileName, buffer, parsed}); `keep` the content
  *          types whose stored file stays; `card` the Agent Card in force (uploaded or stored).
  */
-function validateAgentArtifact(metadataIn, specIn, uploads, { maxDefinitionBytes, existing } = {}) {
+function validateAgentArtifact(metadataIn, specIn, uploads, { maxDefinitionBytes, existing, checkMetering = false } = {}) {
     if (!isPlainObject(specIn)) {
         throw new ValidationError("Field 'spec' is invalid.");
     }
@@ -696,6 +726,7 @@ function validateAgentArtifact(metadataIn, specIn, uploads, { maxDefinitionBytes
     if (isPresent(spec.subscriptionPlans) && !types.includes(API)) {
         problems.add("Field 'spec.subscriptionPlans' is allowed only when spec.types includes API. Remove the plans, or add API and an interface.");
     }
+    if (checkMetering) validateMetering(problems, metadata.annotations, spec.subscriptionPlans);
 
     // Skills: from the Agent Card when there is an A2A interface, else optional in the YAML.
     if (isPresent(spec.skills)) {

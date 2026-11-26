@@ -738,6 +738,12 @@
       if (i < step) { marker.classList.add('cfg-step--done'); circle.innerHTML = '<i class="bi bi-check" style="font-size:.75rem;line-height:1;"></i>'; }
       else { if (i === step) marker.classList.add('cfg-step--active'); circle.textContent = String(i + 1); }
     }
+    // Pricing columns are the plans this agent offers. Plans are saved only with an A2A or REST
+    // interface (the Details fold is hidden otherwise), so without one there is nothing to price.
+    if (step === PRICING_STEP && window.agentMeteringEditor) {
+      var callable = checked('ag-use-a2a') || checked('ag-use-rest');
+      window.agentMeteringEditor.offeredPlans(callable ? planChips.slice() : []);
+    }
     show('ag-wz-prev', step > 0);
     el('ag-wz-next').textContent = step === lastStep() ? (state.editId ? 'Save changes' : 'Save agent') : 'Next';
     showErrors('ag-wz-errors', []);

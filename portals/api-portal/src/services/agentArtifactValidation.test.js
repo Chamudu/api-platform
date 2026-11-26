@@ -246,6 +246,27 @@ test('plans only when types includes API', () => {
     assert.deepEqual(ok(a2aApi(a2a(), { subscriptionPlans: ['Gold'] }), C).spec.subscriptionPlans, ['Gold']);
 });
 
+test('capability prices: checked only with monetization on, and only for the agent\'s own plans', () => {
+    const KEY = 'api-portal.wso2.com/agent-metering-v1';
+    const FIELD = `metadata.annotations.${KEY}`;
+    const rate = (plan) => ({ meter: 'Reports', meterId: 'reports', plan, outcome: '', model: 'Per report', amount: '0.25', currency: 'USD' });
+    const offer = (capability) => ({ name: 'agent-a', annotations: { [KEY]: JSON.stringify({ discoverable: true, capabilities: [capability] }) } });
+    const cap = (extra = {}) => ({ id: 'triage', name: 'Triage', description: '', outcomes: [], rates: [rate('Gold')], ...extra });
+    const spec = a2aApi(a2a(), { subscriptionPlans: ['Gold'] });
+    const on = { checkMetering: true };
+
+    assert.ok(ok(spec, C, on, offer(cap())));
+    rejects(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C,
+        `Field '${FIELD}' prices a plan this agent does not offer. Add the plan to spec.subscriptionPlans, or remove its prices.`, on, offer(cap()));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Give each capability an ID of up to 128 lowercase letters, digits, dots, hyphens or underscores, starting with a letter or digit.`,
+        on, offer(cap({ id: 'Triage Invoices' })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Enter a nonnegative decimal price.`,
+        on, offer(cap({ rates: [{ ...rate('Gold'), amount: '-1' }] })));
+    rejects(spec, C, `Field '${FIELD}' is invalid.`, on, { name: 'agent-a', annotations: { [KEY]: '{not json' } });
+    // Monetization off: the editor is hidden, so a stored offer never blocks a save.
+    assert.ok(ok(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C, {}, offer(cap({ id: 'Triage Invoices' }))));
+});
+
 test('skills: id, name and description required, ids unique', () => {
     rejects(api(rest(), { skills: [{ id: 'a', name: 'A' }, { id: 'a', name: 'B', description: 'b' }] }), { restDefinition: OPENAPI }, [
         "Field 'spec.skills[0].description' is required.",

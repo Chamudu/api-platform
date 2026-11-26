@@ -29,7 +29,7 @@
   const status = root.querySelector('#ag-offer-status');
   const publish = root.querySelector('#ag-show-offer');
   const add = root.querySelector('#ag-add-capability');
-  const { read, write, validate, meterFields, validAmount } = window.agentMetering;
+  const { read, write, validate, meterFields, validAmount, toId } = window.agentMetering;
   let meters = [];
   try { meters = JSON.parse(document.getElementById('ag-meters-data')?.textContent || '[]') || []; } catch { meters = []; }
   const metersById = new Map(meters.map(meter => [meter.id, meter]));
@@ -38,8 +38,10 @@
   const canPriceOutcomes = meter => Boolean(meterFields(meter, 'any'));
   const MODELS = [['Per report', 'Flat'], ['Volume', 'Volume'], ['Graduated', 'Graduated']];
   let offer;
-  let plans;
+  let orgPlans; // every plan in the organization, to name a plan this agent no longer offers
+  let plans = []; // the plans this agent offers (Details → Subscription plans), in that order
   let savedIds;
+  let autoIds; // new capabilities and outcomes whose ID still follows their name
   let savedBindings;
   let settings; // capability → { meterId, meter, currency }, applied to each of its rates
 
@@ -163,7 +165,7 @@
     function blocked() {
       if (find()) return '';
       const others = cap.rates.filter(r => r.plan === col.plan);
-      if (col.missing) return 'This plan no longer exists.';
+      if (col.missing) return 'This agent does not offer this plan.';
       if (row.outcome === '' && others.some(r => r.outcome !== '')) {
         return 'This plan prices outcomes separately. Clear those prices to price every report.';
       }
@@ -310,17 +312,19 @@
   }
 
   function priceGrid(section, cap, ci, s) {
-    if (!plans.length) {
-      section.append(node('p', 'cfg-form-card-desc', 'Create a subscription plan in Settings → Plans to price this capability.'));
-      return;
-    }
     const columns = plans.map(p => ({ plan: p.planName, label: p.displayName || p.planName }));
-    // A price for a plan that has since been deleted stays visible, so it can be cleared.
+    // A price for a plan the agent no longer offers, or that was deleted, stays visible so it can be cleared.
     cap.rates.forEach(rate => {
       if (rate.plan && !columns.some(c => c.plan === rate.plan)) {
-        columns.push({ plan: rate.plan, label: rate.plan + ' (plan not found)', missing: true });
+        const known = orgPlans.find(p => p.planName === rate.plan);
+        columns.push({ plan: rate.plan, missing: true,
+          label: known ? (known.displayName || known.planName) + ' (not offered)' : rate.plan + ' (plan not found)' });
       }
     });
+    if (!columns.length) {
+      section.append(node('p', 'cfg-form-card-desc', 'Add subscription plans in Details → Subscription plans (needs an A2A or REST interface) to price this capability.'));
+      return;
+    }
     const rows = [{ outcome: '', label: 'Every report' },
       ...cap.outcomes.filter(o => o.id).map(o => ({ outcome: o.id, label: o.name || o.id }))];
 
@@ -422,6 +426,14 @@
       id.readOnly = savedIds.has(outcome);
       // An ID change moves its prices with it; clearing an ID that has prices is refused.
       let previous = outcome.id;
+      // A new outcome's ID follows its name until the ID is typed in.
+      id.addEventListener('input', () => autoIds.delete(outcome));
+      name.addEventListener('input', () => {
+        if (!autoIds.has(outcome)) return;
+        const next = toId(outcome.name);
+        if (previous && next) cap.rates.filter(r => r.outcome === previous).forEach(r => { r.outcome = next; });
+        if (next || !cap.rates.some(r => r.outcome === previous)) outcome.id = id.value = previous = next;
+      });
       id.addEventListener('change', () => {
         if (previous && !outcome.id && cap.rates.some(r => r.outcome === previous)) {
           outcome.id = id.value = previous;
@@ -442,8 +454,11 @@
         add.focus();
       }).setAttribute('aria-label', 'Remove outcome ' + (oi + 1));
     });
-    action(section, 'Add outcome', () => appendEntry(cap.outcomes, { name: '', id: '', description: '' },
-      '#ag-outcome-' + ci + '-' + cap.outcomes.length));
+    action(section, 'Add outcome', () => {
+      const outcome = { name: '', id: '', description: '' };
+      autoIds.add(outcome);
+      appendEntry(cap.outcomes, outcome, '#ag-outcome-' + ci + '-' + cap.outcomes.length);
+    });
   }
 
   function render() {
@@ -456,8 +471,15 @@
       const box = group(container, 'Capability ' + (ci + 1));
       const grid = node('div', 'cfg-form-grid');
       box.append(grid);
-      field(grid, 'Capability name', cap, 'name').id = 'ag-cap-name-' + ci;
-      field(grid, 'Capability ID', cap, 'id').readOnly = savedIds.has(cap);
+      const name = field(grid, 'Capability name', cap, 'name');
+      name.id = 'ag-cap-name-' + ci;
+      const id = field(grid, 'Capability ID', cap, 'id');
+      id.readOnly = savedIds.has(cap);
+      // A new capability's ID follows its name until the ID is typed in.
+      id.addEventListener('input', () => autoIds.delete(cap));
+      name.addEventListener('input', () => {
+        if (autoIds.has(cap)) cap.id = id.value = toId(cap.name);
+      });
       field(box, 'Description', cap, 'description');
       const pricing = node('div');
       renderOutcomes(box, cap, ci, () => renderPricing(pricing, cap, ci));
@@ -471,14 +493,19 @@
     });
   }
 
+  // An Agent Card skill's ID may be any string ("extractInvoice"); a capability ID is a plain slug.
+  const skillCapabilityId = skill => toId(skill.id) || toId(skill.name);
+
   function addCapability(skill) {
     if (!offer) return false;
-    if (skill && offer.capabilities.some(c => c.id === skill.id)) {
+    if (skill && offer.capabilities.some(c => c.id === skillCapabilityId(skill))) {
       status.textContent = 'A capability with this ID already exists.';
       return false;
     }
-    appendEntry(offer.capabilities, { id: skill?.id || '', name: skill?.name || '',
-      description: skill?.description || '', outcomes: [], rates: [] }, '#ag-cap-name-' + offer.capabilities.length);
+    const cap = { id: skill ? skillCapabilityId(skill) : '', name: skill?.name || '',
+      description: skill?.description || '', outcomes: [], rates: [] };
+    if (!skill) autoIds.add(cap);
+    appendEntry(offer.capabilities, cap, '#ag-cap-name-' + offer.capabilities.length);
     return true;
   }
   add.addEventListener('click', () => addCapability());
@@ -494,8 +521,10 @@
   window.agentMeteringEditor = {
     reset(agent, availablePlans) {
       offer = read(agent?.document?.metadata?.annotations);
-      plans = availablePlans || [];
+      orgPlans = availablePlans || [];
+      plans = [];
       savedIds = new WeakSet();
+      autoIds = new WeakSet();
       savedBindings = new WeakMap();
       settings = new WeakMap();
       for (const cap of offer?.capabilities || []) {
@@ -511,10 +540,15 @@
       status.textContent = offer ? '' : 'Stored metering terms could not be read. Other agent details can still be edited.';
       render();
     },
+    // The plans the agent offers, from the Details step; called on entering the Pricing step.
+    offeredPlans(handles) {
+      plans = (handles || []).map(handle => orgPlans.find(p => p.planName === handle) || { planName: handle });
+      render();
+    },
     // "Add to Pricing" beside an Agent Card skill's name (Skills and identity step).
     importButton(parent, skill) {
       if (!offer || typeof skill?.id !== 'string') return;
-      const exists = () => offer.capabilities.some(c => c.id === skill.id);
+      const exists = () => offer.capabilities.some(c => c.id === skillCapabilityId(skill));
       const b = action(parent, exists() ? 'Already a capability' : 'Add to Pricing', () => {
         if (addCapability(skill)) b.textContent = 'Added to Pricing';
         b.disabled = true;
@@ -523,6 +557,10 @@
     },
     problem() {
       if (!offer) return '';
+      const offered = new Set(plans.map(p => p.planName));
+      if (offer.capabilities.some(cap => cap.rates.some(rate => !offered.has(rate.plan)))) {
+        return 'Clear the prices in the “not offered” or “plan not found” columns, or add those plans again in Details → Subscription plans.';
+      }
       if (offer.capabilities.some(cap => cap.rates.some(rate => !validBinding(rate)))) {
         return 'Select a count meter for each priced capability. Outcome prices need one with an Outcome ID field.';
       }

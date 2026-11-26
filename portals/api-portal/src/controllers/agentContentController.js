@@ -55,6 +55,20 @@ function discoverableCapabilities(agent) {
 }
 
 
+// What the agent page shows: only prices for plans the page lists (so never a plan the agent
+// stopped offering, or a paid plan that is not sellable), under each plan's display name.
+function capabilityOffer(agent, plans) {
+    const planNames = new Map(plans.map((plan) => [plan.id, plan.displayName || plan.id]));
+    return discoverableCapabilities(agent).map((cap) => ({
+        ...cap,
+        rates: cap.rates.filter((rate) => planNames.has(rate.plan)).map((rate) => ({
+            ...rate,
+            planName: planNames.get(rate.plan),
+            tiered: ['Volume', 'Graduated'].includes(rate.model),
+        })),
+    }));
+}
+
 const AGENT = constants.API_TYPE.AGENT;
 // Listing quick filters: an interface type, or "Run it yourself" (LOCAL).
 const KIND_FILTERS = new Set(['A2A', 'REST', 'EVENT', 'LOCAL']);
@@ -437,11 +451,7 @@ const loadAgent = async (req, res, next) => {
             isAuthenticated: req.isAuthenticated(),
             apiMetadata: metadata,
             agentView: viewModel,
-            capabilityOffer: discoverableCapabilities(metadata.agent).map(cap => ({
-                ...cap, rates: cap.rates.map(rate => ({
-                    ...rate, tiered: ['Volume', 'Graduated'].includes(rate.model),
-                })),
-            })),
+            capabilityOffer: capabilityOffer(metadata.agent, subscriptionPlans),
             subscriptionPlans,
             subscriptions,
             hasPaidPlans: subscriptionPlans.some((plan) => plan.paid),

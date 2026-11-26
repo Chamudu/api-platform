@@ -159,6 +159,7 @@ function prepareAgentArtifact(apiMetadata, uploads, existing) {
     const result = validateAgentArtifact(apiMetadata.agentDocumentMetadata, spec, uploads, {
         maxDefinitionBytes: config.uploads?.maxAgentDefinitionBytes || DEFAULT_MAX_AGENT_DEFINITION_BYTES,
         existing: existing || undefined,
+        checkMetering: !config.monetization?.disabled,
     });
     const doc = result.spec;
     const card = result.card;

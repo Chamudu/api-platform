@@ -31,7 +31,7 @@
   const add = root.querySelector('#ag-add-capability');
   const meterLine = root.querySelector('#ag-units-meter');
   const chargesBox = root.querySelector('#ag-plan-charges');
-  const { read, write, validate, toId, validUnits, UNITS_METER, unitsMeterState, chargeSummary, planUnitSummary } = window.agentMetering;
+  const { read, write, validate, toId, validUnits, UNITS_METER, unitsMeterIds, unitsMeterState, chargeSummary, planUnitSummary } = window.agentMetering;
   let meters = [];
   try { meters = JSON.parse(document.getElementById('ag-meters-data')?.textContent || '[]') || []; } catch { meters = []; }
   let offer;
@@ -104,13 +104,14 @@
     meterLine.replaceChildren();
     const state = unitsMeterState(meters);
     if (state === 'ready') {
-      meterLine.append(node('span', '', 'Units are counted on the “' + UNITS_METER.displayName + '” meter. '
-        + 'Price it in a usage plan (Settings → Subscription Plans) to charge for this agent’s features.'));
+      const names = meters.filter(m => m.type === UNITS_METER.type).map(m => '“' + (m.displayName || m.id) + '”');
+      meterLine.append(node('span', '', 'Units are counted on the ' + names.join(', ') + (names.length > 1 ? ' meters' : ' meter') + '. '
+        + 'Price ' + (names.length > 1 ? 'one' : 'it') + ' in a usage plan (Settings → Subscription Plans) to charge for this agent’s features.'));
       return;
     }
     if (state === 'conflict') {
-      meterLine.append(node('span', 'ag-units-meter-problem', 'A meter with the ID “' + UNITS_METER.id
-        + '” exists but does not add up agent units. Rename or remove it in Settings → Meters.'));
+      meterLine.append(node('span', 'ag-units-meter-problem', 'This organization has no Units meter, and the ID “' + UNITS_METER.id
+        + '” is taken by another meter. Create a meter of type Units in Settings → Meters.'));
       return;
     }
     meterLine.append(node('span', '', 'Plans price agent units on an “' + UNITS_METER.displayName
@@ -182,7 +183,7 @@
     plans.forEach(plan => {
       const th = node('th', '', plan.displayName || plan.planName);
       th.scope = 'col';
-      (plan.missing ? [] : planUnitSummary(plan.pricing, agentId))
+      (plan.missing ? [] : planUnitSummary(plan.pricing, agentId, unitsMeterIds(meters)))
         .forEach(line => th.append(node('div', 'ag-charge-unit', line)));
       head.append(th);
     });
@@ -197,7 +198,7 @@
       plans.forEach(plan => {
         const td = tr.insertCell();
         // A tiered price lists its model, then a line per tier.
-        const lines = plan.missing ? ['Plan not found'] : chargeSummary(plan.pricing, row.dims, row.units);
+        const lines = plan.missing ? ['Plan not found'] : chargeSummary(plan.pricing, row.dims, row.units, unitsMeterIds(meters));
         lines.forEach((line, i) => td.append(node('div', lines.length > 1 && !i ? 'ag-charge-line ag-charge-model' : 'ag-charge-line', line)));
       });
     });

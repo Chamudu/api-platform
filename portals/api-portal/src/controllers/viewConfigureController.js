@@ -28,7 +28,8 @@ const subscriptionPlanDao = require('../dao/subscriptionPlanDao');
 const whDao = require('../dao/webhookSubscriberDao');
 const meterDao = require('../dao/meterDao');
 const billingConfigurationService = require('../services/billing/billingConfigurationService');
-const { FILTER_PRESETS, filterFieldsLabel, meterTypeLabel } = require('../utils/meterLabels');
+const { FILTER_PRESETS, UNITS_EVENT_KEY, filterFieldsLabel, meterTypeLabel } = require('../utils/meterLabels');
+const { reportFields: AGENT_REPORT_FIELDS } = require('../scripts/agent-metering');
 const { DEFAULT_TOKEN_EVENT_KEY, MAX_FILTER_FIELDS, MAX_NAME_LENGTH, TOKEN_EVENT_KEYS } = require('../services/billing/meterValidation');
 const { pricingSummary } = require('../utils/pricingLabels');
 const { CURRENCIES } = require('../utils/currencies');
@@ -245,7 +246,7 @@ const loadSettingsPage = async (req, res) => {
                     description: m.description || '',
                     type: m.type,
                     typeKey: m.type_key || null,
-                    typeLabel: meterTypeLabel(m.type, m),
+                    typeLabel: meterTypeLabel(m.type),
                     filterFields: m.filter_fields.map(f => ({ field: f.field, eventKey: f.eventKey })),
                     filterFieldsText: filterFieldsLabel(m.filter_fields),
                     // A priced meter can't change or be deleted: the page says by how many plans, not which.
@@ -262,6 +263,8 @@ const loadSettingsPage = async (req, res) => {
         templateContent.meterRegistry = {
             tokenEventKey: DEFAULT_TOKEN_EVENT_KEY,
             tokenEventKeys: TOKEN_EVENT_KEYS,
+            unitsEventKey: UNITS_EVENT_KEY,
+            unitsFilterFields: AGENT_REPORT_FIELDS,
             maxFilterFields: MAX_FILTER_FIELDS,
             maxNameLength: MAX_NAME_LENGTH,
             presets: FILTER_PRESETS,

@@ -29,13 +29,14 @@
     Object.freeze({ field: 'Capability ID', eventKey: 'metadata.agentMetering.capabilityId' }),
     Object.freeze({ field: 'Outcome ID', eventKey: 'metadata.agentMetering.outcomeId' }),
   ]);
-  // The one meter every agent's units are counted on: it adds up the units each report carries.
+  // The one meter every agent's units are counted on: a UNITS meter, adding up the units each report
+  // carries (worked out by the platform from the rate card, never taken from the reporter).
   const UNITS_KEY = 'metadata.agentMetering.units';
   const UNITS_METER = Object.freeze({
     id: 'agent-units',
     displayName: 'Agent units',
     description: 'Units agents report for the capabilities and outcomes they run. Plans price these units.',
-    type: 'TOKENS',
+    type: 'UNITS',
     typeKey: UNITS_KEY,
     filterFields: reportFields.map(f => ({ field: f.field, eventKey: f.eventKey })),
   });
@@ -117,12 +118,19 @@
   }
 
   // ── The units meter ─────────────────────────────────────────────────────
-  // 'ready' (the meter exists as expected), 'missing', or 'conflict' (its ID is taken by another meter).
-  function unitsMeterState(meters) {
-    const meter = (meters || []).find(m => m && m.id === UNITS_METER.id);
-    if (!meter) return 'missing';
-    return meter.type === UNITS_METER.type && meter.typeKey === UNITS_KEY ? 'ready' : 'conflict';
+  // Every Units meter counts agent units, whatever its ID: the IDs of an organization's Units meters
+  // (`id` in the settings page's list, `handle` in a database row).
+  function unitsMeterIds(meters) {
+    return (meters || []).filter(m => m && m.type === UNITS_METER.type).map(m => m.id || m.handle);
   }
+  // 'ready' (the organization has a Units meter), 'missing', or 'conflict' (none, and the ID the
+  // editor would create is taken by another meter, such as a Tokens one made before Units existed).
+  function unitsMeterState(meters) {
+    if (unitsMeterIds(meters).length) return 'ready';
+    return (meters || []).some(m => m && (m.id || m.handle) === UNITS_METER.id) ? 'conflict' : 'missing';
+  }
+  // The Units meters a price may be on: the given IDs, or the editor's own meter when none are known.
+  const unitsIdSet = ids => new Set(ids && ids.length ? ids : [UNITS_METER.id]);
 
   // ── What a feature costs on a plan ──────────────────────────────────────
   // A plan price's filters name meter properties; the units meter's are the report fields.
@@ -146,16 +154,18 @@
 
   /**
    * How a plan charges one feature. `pricing` is the plan's pricing as the REST API returns it, or
-   * null for a free plan; `dims` is { agentId, capabilityId, outcomeId }. Returns
+   * null for a free plan; `dims` is { agentId, capabilityId, outcomeId }; `unitsMeters` the IDs of the
+   * organization's Units meters (unitsMeterIds). Returns
    *   { kind: 'free' }  a free plan       { kind: 'flat' }  a flat rate plan
    *   { kind: 'none' }  a usage plan with no price for these units
    *   { kind: 'usage', currency, price }  the plan's price that counts them.
    * Plans refuse two prices that count the same report, so at most one matches.
    */
-  function planPrice(pricing, dims) {
+  function planPrice(pricing, dims, unitsMeters) {
     if (!pricing) return { kind: 'free' };
     if (pricing.pricingType === 'FLAT_RATE') return { kind: 'flat' };
-    const price = (pricing.prices || []).find(p => p && p.meterId === UNITS_METER.id
+    const ids = unitsIdSet(unitsMeters);
+    const price = (pricing.prices || []).find(p => p && ids.has(p.meterId)
       && (p.filters || []).every(f => filterMatches(f, dims)));
     return price ? { kind: 'usage', currency: pricing.currency, price } : { kind: 'none' };
   }
@@ -207,9 +217,9 @@
    * What one report of a feature costs on a plan, as lines of text: a single line, or for a tiered
    * price its model and then a line per tier ("1,001–5,000 units: 0.50 USD").
    */
-  function chargeSummary(pricing, dims, units) {
+  function chargeSummary(pricing, dims, units, unitsMeters) {
     if (!validUnits(units)) return ['—'];
-    const found = planPrice(pricing, dims);
+    const found = planPrice(pricing, dims, unitsMeters);
     if (found.kind === 'free') return ['Included (free plan)'];
     if (found.kind === 'flat') return ['Included in the plan fee'];
     if (found.kind === 'none') return ['Not charged on this plan'];
@@ -258,12 +268,13 @@
    * unit (and how it is billed), "Free", a flat fee that includes the features, or why it charges none.
    * Only prices that can apply to this agent count (a price filtered to another agent does not).
    */
-  function planUnitSummary(pricing, agentId) {
+  function planUnitSummary(pricing, agentId, unitsMeters) {
     if (!pricing) return ['Free plan'];
     const period = PERIODS[pricing.billingPeriod] || String(pricing.billingPeriod || 'month').toLowerCase();
     if (pricing.pricingType === 'FLAT_RATE') return [pricing.flatAmount + ' ' + pricing.currency + ' per ' + period, 'Features included'];
     const agentOnly = f => DIMENSIONS[String(f?.field || '').trim().toLowerCase()] !== 'agentId' || filterMatches(f, { agentId });
-    const prices = (pricing.prices || []).filter(p => p && p.meterId === UNITS_METER.id && (p.filters || []).every(agentOnly));
+    const ids = unitsIdSet(unitsMeters);
+    const prices = (pricing.prices || []).filter(p => p && ids.has(p.meterId) && (p.filters || []).every(agentOnly));
     if (!prices.length) return ['No price for agent units'];
     if (prices.length > 1) return ['Price per unit depends on the capability or outcome', 'Billed every ' + period];
     return unitPriceLines(prices[0], pricing.currency).concat(['Billed every ' + period]);
@@ -271,7 +282,7 @@
 
   const api = {
     key, read, write, validate, publicCapabilities, reportFields, toId, validUnits, MAX_UNITS,
-    UNITS_METER, unitsMeterState, planPrice, featureCharge, chargeSummary, planUnitSummary,
+    UNITS_METER, unitsMeterIds, unitsMeterState, planPrice, featureCharge, chargeSummary, planUnitSummary,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.agentMetering = api;

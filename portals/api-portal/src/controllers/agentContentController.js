@@ -37,6 +37,7 @@ const orgContext = require('../utils/orgContext');
 const apiDao = require('../dao/apiDao');
 const apiFileDao = require('../dao/apiFileDao');
 const subDao = require('../dao/subscriptionDao');
+const meterDao = require('../dao/meterDao');
 const planPresentation = require('../services/billing/planPresentation');
 const apiMetadataService = require('../services/apiMetadataService');
 const { buildAgentViewModel, kindBadges, protocolsOf } = require('./agentViewModel');
@@ -59,11 +60,11 @@ function discoverableCapabilities(agent) {
 // capability has units of its own, then each outcome) with its units, and what one report costs on
 // each plan the page lists; each plan's column heading gives its price per unit. Prices come from the
 // plans (agentMetering.chargeSummary, planUnitSummary). `example` walks through one report on one plan.
-function capabilityOffer(agent, plans, agentId) {
+function capabilityOffer(agent, plans, agentId, unitsMeters) {
     const columns = plans.map((plan) => ({
         name: plan.displayName || plan.id,
         pricing: plan.pricing || null,
-        unitLines: agentMetering.planUnitSummary(plan.pricing || null, agentId),
+        unitLines: agentMetering.planUnitSummary(plan.pricing || null, agentId, unitsMeters),
     }));
     const units = (n) => (agentMetering.validUnits(n) ? n.toLocaleString('en-US') : '—');
     return discoverableCapabilities(agent).map((cap) => {
@@ -78,20 +79,20 @@ function capabilityOffer(agent, plans, agentId) {
             plans: columns.map(({ name, unitLines }) => ({ name, unitLines })),
             rows: rows.map((row) => ({
                 label: row.label, code: row.code, description: row.description, units: units(row.units),
-                charges: columns.map((c) => ({ lines: agentMetering.chargeSummary(c.pricing, row.dims, row.units) })),
+                charges: columns.map((c) => ({ lines: agentMetering.chargeSummary(c.pricing, row.dims, row.units, unitsMeters) })),
             })),
-            example: priceExample(rows, columns),
+            example: priceExample(rows, columns, unitsMeters),
         };
     });
 }
 
 // One feature with units on the first plan that charges it per unit, outcomes first: "One “Resolved”
 // outcome on Pro uses 50 units at 0.01 USD per unit: 0.50 USD."
-function priceExample(rows, columns) {
+function priceExample(rows, columns, unitsMeters) {
     const ordered = [...rows.filter((r) => r.code), ...rows.filter((r) => !r.code)];
     for (const column of columns) {
         for (const row of ordered) {
-            const found = agentMetering.planPrice(column.pricing, row.dims);
+            const found = agentMetering.planPrice(column.pricing, row.dims, unitsMeters);
             if (found.kind !== 'usage' || found.price.pricingModel !== 'PER_UNIT' || !agentMetering.validUnits(row.units)) continue;
             const charge = agentMetering.featureCharge(found.price, row.units);
             const per = found.price.unitQuantity > 1 ? `${found.price.unitQuantity.toLocaleString('en-US')} units` : 'unit';
@@ -480,11 +481,21 @@ const loadAgent = async (req, res, next) => {
             }
         }
 
+        // The organization's Units meters: a plan price on any of them prices this agent's units.
+        let unitsMeters = [];
+        if (discoverableCapabilities(metadata.agent).length) {
+            try {
+                unitsMeters = agentMetering.unitsMeterIds(await meterDao.list(orgId));
+            } catch (error) {
+                logger.warn('Failed to load meters for the agent page', { error: error.message });
+            }
+        }
+
         const templateContent = {
             isAuthenticated: req.isAuthenticated(),
             apiMetadata: metadata,
             agentView: viewModel,
-            capabilityOffer: capabilityOffer(metadata.agent, subscriptionPlans, apiHandle),
+            capabilityOffer: capabilityOffer(metadata.agent, subscriptionPlans, apiHandle, unitsMeters),
             subscriptionPlans,
             subscriptions,
             hasPaidPlans: subscriptionPlans.some((plan) => plan.paid),

@@ -8266,20 +8266,25 @@ components:
         type:
           type: string
           description: >-
-            What is counted: requests (`REQUEST_COUNT`, each request counts 1), or the tokens of AI API requests
-            (`TOKENS`, which add up the number at `typeKey`). The meter's name says what it counts, such as
-            "Input tokens". Cannot change once a plan prices the meter.
+            What is counted: requests (`REQUEST_COUNT`, each request counts 1), the tokens of AI API requests
+            (`TOKENS`, which add up the number at `typeKey`), or the units agents report for their capabilities
+            and outcomes (`UNITS`, which add up `metadata.agentMetering.units`, the units the platform works out
+            from each agent's rate card). The meter's name says what it counts, such as "Input tokens". Cannot
+            change once a plan prices the meter.
           enum:
             - REQUEST_COUNT
             - TOKENS
+            - UNITS
         typeKey:
           type: string
           nullable: true
           description: >-
             The event field whose number a `TOKENS` meter adds up, such as `metadata.aiTokenUsage.promptTokens`.
             Our gateway also sends `metadata.aiTokenUsage.completionTokens` and `metadata.aiTokenUsage.totalTokens`.
-            1 to 255 characters with no spaces. Required for a `TOKENS` meter and refused for any other. Always
-            present in a response; null for `REQUEST_COUNT`. Cannot change once a plan prices the meter.
+            1 to 255 characters with no spaces. Required for a `TOKENS` meter and refused for a `REQUEST_COUNT`
+            meter. A `UNITS` meter always adds up `metadata.agentMetering.units`: the field may be left out, and any
+            other value is refused. Always present in a response; null for `REQUEST_COUNT`. Cannot change once a
+            plan prices the meter.
           example: metadata.aiTokenUsage.promptTokens
         filterFields:
           type: array

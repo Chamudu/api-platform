@@ -139,16 +139,50 @@ test('planUnitSummary: a plan\'s price per unit for this agent, as its column he
     assert.deepEqual(m.planUnitSummary(usage([{ ...perUnit('1'), meterId: 'requests' }]), 'support'), ['No price for agent units']);
 });
 
-test('meter labels: a meter that adds up agent units reads as Units, priced per unit', () => {
+test('UNITS meters: their own type, labels and fixed key; TOKENS unchanged', () => {
     const labels = require('../utils/meterLabels');
-    const units = { type: 'TOKENS', type_key: m.UNITS_METER.typeKey };
-    assert.equal(labels.meterUnit(units), 'unit');
-    assert.equal(labels.meterUnit({ type: 'TOKENS', typeKey: m.UNITS_METER.typeKey }), 'unit');
-    assert.equal(labels.meterTypeLabel('TOKENS', units), 'Units');
-    // Other meters are unchanged.
-    assert.equal(labels.meterUnit({ type: 'TOKENS', type_key: 'metadata.aiTokenUsage.totalTokens' }), 'token');
-    assert.equal(labels.meterUnit({ type: 'REQUEST_COUNT' }), 'request');
-    assert.equal(labels.meterUnit(null), 'request');
+    const { validateMeter } = require('../services/billing/meterValidation');
+    assert.equal(m.UNITS_METER.type, 'UNITS');
+    assert.equal(labels.meterTypeLabel('UNITS'), 'Units');
+    assert.equal(labels.meterUnit({ type: 'UNITS', type_key: m.UNITS_METER.typeKey }), 'unit');
+    // Tokens stay tokens, whatever key they add up.
     assert.equal(labels.meterTypeLabel('TOKENS'), 'Tokens');
-    assert.equal(labels.meterTypeLabel('REQUEST_COUNT', { type: 'REQUEST_COUNT' }), 'Requests');
+    assert.equal(labels.meterUnit({ type: 'TOKENS', type_key: m.UNITS_METER.typeKey }), 'token');
+    assert.equal(labels.meterUnit({ type: 'REQUEST_COUNT' }), 'request');
+
+    const fields = m.UNITS_METER.filterFields;
+    assert.equal(validateMeter({ displayName: 'Agent units', type: 'UNITS', filterFields: fields }, { create: true }).typeKey,
+        'metadata.agentMetering.units');
+    assert.throws(() => validateMeter({ displayName: 'x', type: 'UNITS', typeKey: 'metadata.aiTokenUsage.totalTokens', filterFields: [] }, { create: true }),
+        /A UNITS meter adds up metadata\.agentMetering\.units/);
+    assert.equal(validateMeter({ displayName: 't', type: 'TOKENS', typeKey: 'metadata.aiTokenUsage.totalTokens', filterFields: [] }, { create: true }).typeKey,
+        'metadata.aiTokenUsage.totalTokens');
+    assert.throws(() => validateMeter({ displayName: 't', type: 'TOKENS', filterFields: [] }, { create: true }), /A TOKENS meter needs a typeKey/);
+
+    assert.equal(m.unitsMeterState([{ ...m.UNITS_METER }]), 'ready');
+    assert.equal(m.unitsMeterState([{ id: 'agent-units', type: 'TOKENS', typeKey: m.UNITS_METER.typeKey }]), 'conflict');
+});
+
+test('Moesif: a UNITS meter adds up the agent units of each call; TOKENS and REQUEST_COUNT unchanged', () => {
+    const catalog = require('../billing/connectors/moesif/catalog');
+    const sumOf = (meter) => JSON.stringify(catalog.meterQuery(catalog.priceMeter(meter, []))).match(/"sum":\{[^}]*\}/)[0];
+    const fields = [];
+    assert.equal(sumOf({ handle: 'agent-units', type: 'UNITS', type_key: 'metadata.agentMetering.units', filter_fields: fields }),
+        '"sum":{"field":"metadata.agentMetering.units","missing":0}');
+    assert.equal(sumOf({ handle: 't', type: 'TOKENS', type_key: 'metadata.aiTokenUsage.totalTokens', filter_fields: fields }),
+        '"sum":{"field":"metadata.aiTokenUsage.totalTokens","missing":0}');
+    assert.equal(sumOf({ handle: 'r', type: 'REQUEST_COUNT', type_key: null, filter_fields: fields }), '"sum":{"field":"weight","missing":1}');
+});
+
+test('any Units meter counts agent units, whatever its ID', () => {
+    const mine = { id: 'agent-capability-meter', type: 'UNITS', typeKey: m.UNITS_METER.typeKey };
+    assert.deepEqual(m.unitsMeterIds([mine, { id: 'requests', type: 'REQUEST_COUNT' }]), ['agent-capability-meter']);
+    assert.deepEqual(m.unitsMeterIds([{ handle: 'u2', type: 'UNITS' }]), ['u2']); // database rows use handle
+    assert.equal(m.unitsMeterState([mine]), 'ready');
+    assert.equal(m.unitsMeterState([{ id: 'agent-units', type: 'TOKENS' }, mine]), 'ready');
+    const pricing = usage([{ ...perUnit('0.15', { unitQuantity: 2 }), meterId: 'agent-capability-meter' }]);
+    assert.equal(m.planPrice(pricing, dims).kind, 'none'); // without the org's meters, only agent-units is known
+    assert.equal(m.planPrice(pricing, dims, ['agent-capability-meter']).kind, 'usage');
+    assert.deepEqual(m.chargeSummary(pricing, dims, 50, ['agent-capability-meter']), ['3.75 USD']);
+    assert.deepEqual(m.planUnitSummary(pricing, 'support', ['agent-capability-meter']), ['0.15 USD per 2 units', 'Billed every month']);
 });

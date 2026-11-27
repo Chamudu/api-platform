@@ -17,6 +17,8 @@
  */
 'use strict';
 
+const { UNITS_EVENT_KEY } = require('../../../utils/meterLabels');
+
 /*
  * The Moesif billing catalog objects for one paid plan on one API. Moesif links one billing meter
  * to a catalog plan, so each part of the plan gets its own catalog plan (a Stripe product): one with
@@ -115,9 +117,13 @@ function priceMeter(meter, filters) {
     return { ...meter, filters: filters || [] };
 }
 
-/** What a meter adds up per counted call: each call (its weight), or the number at its event key. */
+/**
+ * What a meter adds up per counted call: each call (its weight), or the number at its event key:
+ * the tokens of a TOKENS meter, the agent units of a UNITS meter. A call without the number adds 0.
+ */
 function usageSum(meter) {
     if (meter.type === 'REQUEST_COUNT') return { sum: { field: FIELDS.weight, missing: 1 } };
+    if (meter.type === 'UNITS') return { sum: { field: meter.type_key || UNITS_EVENT_KEY, missing: 0 } };
     if (!meter.type_key) {
         throw new CatalogInputError(`The meter ${meter.handle} does not say which event key it adds up.`);
     }

@@ -29,11 +29,13 @@
  */
 
 const crypto = require('crypto');
-const { TOKEN_EVENT_KEYS } = require('../../utils/meterLabels');
+const { TOKEN_EVENT_KEYS, UNITS_EVENT_KEY } = require('../../utils/meterLabels');
 
 // What a meter counts: requests (REQUEST_COUNT), each counting one, or the tokens of AI API
-// requests (TOKENS), adding up the number at the meter's typeKey.
-const METER_TYPES = ['REQUEST_COUNT', 'TOKENS'];
+// requests (TOKENS), adding up the number at the meter's typeKey, or the units agents report for
+// their capabilities and outcomes (UNITS), adding up the units the platform works out from each
+// agent's rate card (always UNITS_EVENT_KEY).
+const METER_TYPES = ['REQUEST_COUNT', 'TOKENS', 'UNITS'];
 
 // Our gateway's token counts (meterLabels.TOKEN_EVENT_KEYS) are what the settings page offers for a
 // TOKENS meter's key; the first is a new TOKENS meter's key. They are suggestions only: any key is
@@ -160,9 +162,18 @@ function validateFilterFields(raw) {
     return fields;
 }
 
-/** The event key a meter adds up: required for TOKENS, refused for REQUEST_COUNT. */
+/**
+ * The event key a meter adds up: required for TOKENS, always UNITS_EVENT_KEY for UNITS (given or
+ * not), refused for REQUEST_COUNT.
+ */
 function validateTypeKey(type, raw) {
     const given = raw !== undefined && raw !== null;
+    if (type === 'UNITS') {
+        if (given && eventKey(raw) !== UNITS_EVENT_KEY) {
+            throw new MeterValidationError(`A UNITS meter adds up ${UNITS_EVENT_KEY}; its typeKey can't be changed`);
+        }
+        return UNITS_EVENT_KEY;
+    }
     if (type !== 'TOKENS') {
         if (given) throw new MeterValidationError('typeKey applies only to a TOKENS meter');
         return null;

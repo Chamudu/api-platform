@@ -26,12 +26,14 @@ const { reportFields, UNITS_METER } = require('../scripts/agent-metering');
 const METER_TYPE_LABELS = {
     REQUEST_COUNT: 'Requests',
     TOKENS: 'Tokens',
+    UNITS: 'Units',
 };
 
 // The unit one charge bills per, for "$0.01 per request".
 const METER_TYPE_UNITS = {
     REQUEST_COUNT: 'request',
     TOKENS: 'token',
+    UNITS: 'unit',
 };
 
 const OPERATOR_LABELS = {
@@ -53,12 +55,9 @@ const COMPARE_SIGNS = {
     LESS_THAN_OR_EQUAL: '\u2264',
 };
 
-// A TOKENS meter adds up any number field, not only tokens. A meter that adds up agent units
-// (agent-metering.js, the agent's rate card) reads as "Units", and its prices as "per unit".
-const SUMMED_KEY_LABELS = Object.freeze({
-    [UNITS_METER.typeKey]: Object.freeze({ type: 'Units', unit: 'unit' }),
-});
-const summedKey = (meter) => SUMMED_KEY_LABELS[meter && meter.type === 'TOKENS' ? (meter.type_key ?? meter.typeKey) : undefined];
+// The number a UNITS meter adds up: the units the platform works out from an agent's rate card
+// for each capability or outcome it reports. Fixed, so a reporter can never choose what is summed.
+const UNITS_EVENT_KEY = UNITS_METER.typeKey;
 
 // Our gateway's token counts: the keys the settings page suggests for a TOKENS meter, with their
 // labels. The first is a new TOKENS meter's key.
@@ -87,22 +86,17 @@ function tokenKeyLabel(key) {
     return known ? known.label : key;
 }
 
-/** A meter type as the meters list shows it: "Requests", "Tokens", or "Units" for a meter given whose key it adds up. */
-function meterTypeLabel(type, meter) {
-    return summedKey(meter)?.type || METER_TYPE_LABELS[type] || type;
+function meterTypeLabel(type) {
+    return METER_TYPE_LABELS[type] || type;
 }
 
 function meterTypeUnit(type) {
     return METER_TYPE_UNITS[type] || 'unit';
 }
 
-/**
- * The unit a meter counts in, as subscribers see it: "request", "token", or "unit" for agent units.
- * A missing meter counts requests.
- */
+/** The unit a meter counts in, as subscribers see it: "request", "token" or "unit". A missing meter counts requests. */
 function meterUnit(meter) {
-    if (!meter) return 'request';
-    return summedKey(meter)?.unit || meterTypeUnit(meter.type);
+    return meter ? meterTypeUnit(meter.type) : 'request';
 }
 
 /** The properties a meter's prices can filter on ([{ field, eventKey }]), as the meters list shows them: "API type, HTTP method". */
@@ -136,6 +130,6 @@ function priceName(meterName, filters) {
 }
 
 module.exports = {
-    METER_TYPE_LABELS, OPERATOR_LABELS, TOKEN_EVENT_KEYS, FILTER_PRESETS, meterTypeLabel, meterTypeUnit, meterUnit,
+    METER_TYPE_LABELS, OPERATOR_LABELS, TOKEN_EVENT_KEYS, UNITS_EVENT_KEY, FILTER_PRESETS, meterTypeLabel, meterTypeUnit, meterUnit,
     filterFieldsLabel, filterLabel, tokenKeyLabel, priceName,
 };

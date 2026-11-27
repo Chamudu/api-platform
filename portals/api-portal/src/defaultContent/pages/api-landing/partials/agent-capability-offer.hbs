@@ -2,26 +2,33 @@
   <div class="aov-section-header">
     <h2 class="aov-section-title" id="agent-offer-title">Capabilities &amp; pricing</h2>
   </div>
+  <p>This agent is charged by what it does. Each time it reports a capability or an outcome for you, that report
+    uses the number of <strong>units</strong> shown below. Your subscription plan sets the price of a unit, so one
+    report costs its units times your plan’s price per unit. Units from all your reports are added up and billed with
+    your plan each period. A flat-rate or free plan includes them.</p>
+  <p><em>Capability billing is pending: these are the publisher’s proposed terms, and no units are charged yet.</em></p>
   {{#each capabilityOffer}}
   <details class="mc-accordion agent-skill-accordion" open>
     <summary class="mc-accordion-head open"><strong>{{name}}</strong></summary>
     <div class="mc-accordion-body">
       <code>{{id}}</code>
       {{#if description}}<p class="mc-accordion-desc">{{description}}</p>{{/if}}
-      {{#if outcomes.length}}
-      <h3 class="mc-accordion-meta-key">Reported outcomes</h3>
-      <dl>{{#each outcomes}}<dt>{{name}} <code>{{id}}</code></dt><dd>{{description}}</dd>{{/each}}</dl>
-      {{/if}}
-      {{#if rates.length}}
-      <h3 class="mc-accordion-meta-key">Plan price preview</h3>
-      <p>Capability billing is pending. These rates show the publisher’s proposed terms.</p>
-      <noscript>Enable JavaScript to change the example report count.</noscript>
+      {{#if rows.length}}
       <div class="table-responsive"><table class="table">
-        <thead><tr><th scope="col">Plan</th><th scope="col">Count meter</th><th scope="col">Reports counted</th><th scope="col">Rate</th><th scope="col">Example reports</th><th scope="col">Estimated cost</th></tr></thead>
-        <tbody>{{#each rates}}<tr><td>{{planName}}</td><td>{{meter}}</td><td>{{#if outcome}}{{outcome}}{{else}}Every report for this capability{{/if}}</td><td>{{#if tiered}}{{model}}<ol>{{#each tiers}}<li>{{#if upTo}}Through {{upTo}} reports{{else}}Remaining reports{{/if}}: {{../currency}} {{amount}} each</li>{{/each}}</ol>{{else}}{{currency}} {{amount}} per report{{/if}}</td><td><input type="number" min="0" max="1000000" step="1" value="1" aria-label="Example report count for {{planName}}, {{meter}}" data-offer-amount="{{amount}}" data-offer-currency="{{currency}}"{{#if tiered}} data-offer-model="{{model}}" data-offer-tiers="{{json tiers}}"{{/if}}></td><td><output></output></td></tr>{{/each}}</tbody>
+        <caption class="visually-hidden">Units and price per report for {{name}}, by plan</caption>
+        <thead><tr>
+          <th scope="col">Reported</th><th scope="col">Units</th>
+          {{#each plans}}<th scope="col">{{name}}{{#each unitLines}}<div class="mc-accordion-desc">{{this}}</div>{{/each}}</th>{{/each}}
+        </tr></thead>
+        <tbody>{{#each rows}}<tr>
+          <th scope="row">{{label}}{{#if code}} <code>{{code}}</code>{{/if}}{{#if description}}<div class="mc-accordion-desc">{{description}}</div>{{/if}}</th>
+          <td>{{units}}</td>
+          {{#each charges}}<td>{{#each lines}}<div>{{this}}</div>{{/each}}</td>{{/each}}
+        </tr>{{/each}}</tbody>
       </table></div>
+      {{#if example}}<p class="mc-accordion-desc">Example: {{example}}</p>{{/if}}
       {{else}}
-      <p>No capability rate has been specified.</p>
+      <p>No units have been set for this capability.</p>
       {{/if}}
     </div>
   </details>

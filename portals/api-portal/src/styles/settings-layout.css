@@ -3241,39 +3241,47 @@ td.ag-kinds { white-space: nowrap; }
 }
 #ag-offer-status:empty { display: none; }
 
-/* An outcome: name, ID and meaning on one line, with its remove button. */
+/* An outcome: name, ID, units and meaning on one line, with its remove button. */
 .ag-outcome-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.4fr auto;
+  grid-template-columns: 1fr 1fr 6.5rem 1.4fr auto;
   gap: 12px;
   align-items: end;
   margin-bottom: 12px;
 }
 .ag-offer-group .ag-outcome-row > button { margin: 0 0 4px; }
+.ag-units-field .cfg-form-input[aria-invalid="true"] { border-color: var(--danger); }
 
-/* Price grid: a row per report scope, a column per plan; scrolls sideways with many plans. */
+/* The organization's Agent units meter: ready, missing (with a create button) or taken. */
+.ag-units-meter { display: block; margin: 0 0 14px; }
+.ag-units-meter:empty { display: none; }
+.ag-units-meter > button { margin-left: 4px; vertical-align: baseline; }
+.ag-units-meter-problem { color: var(--danger); }
+
+/* What each feature costs on each plan: a row per feature, a column per plan; scrolls sideways. */
+.ag-plan-charges:empty { display: none; }
+.ag-plan-charges { margin-top: 18px; }
+.ag-charges-title { margin: 0 0 4px; font-size: 0.875rem; font-weight: 600; color: var(--text-strong); }
+.ag-plan-charges .ag-charges-hint { display: block; margin: 0 0 8px; }
 .ag-price-grid-wrap { overflow-x: auto; margin: 4px 0 12px; border: 1px solid var(--border); border-radius: 8px; }
 .ag-price-grid { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
-.ag-offer-group .ag-price-grid-hint { margin: 0 0 8px; }
 .ag-price-grid th,
 .ag-price-grid td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .ag-price-grid tbody tr:last-child > * { border-bottom: none; }
 .ag-price-grid thead th { font-weight: 600; color: var(--text-muted); white-space: nowrap; }
-.ag-price-grid tbody th { font-weight: 600; color: var(--text-strong); min-width: 140px; padding-top: 14px; }
+.ag-price-grid tbody th { font-weight: 600; color: var(--text-strong); min-width: 140px; }
 .ag-price-grid tbody th code { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
-.ag-price-grid .ag-price-missing { color: var(--danger); }
-/* A cell: its model dropdown, then a price, or a line per tier ("up to" bound, price, remove). */
-.ag-price-cell { display: flex; flex-direction: column; gap: 6px; min-width: 11.5rem; }
-.ag-price-cell .cfg-form-input { padding: 7px 10px; font-size: 0.8125rem; }
-.ag-price-cell .ag-price-model { width: 100%; }
-.ag-price-cell .ag-price-input[aria-invalid="true"] { border-color: var(--danger); }
-.ag-price-cell .cfg-form-input:disabled { background: var(--surface-sunken); cursor: not-allowed; }
-.ag-tier-line { display: flex; align-items: center; gap: 6px; }
-.ag-tier-line .ag-price-input { flex: 1 1 0; min-width: 0; }
-.ag-tier-line .ag-tier-label { flex: 1 1 0; font-size: 0.75rem; color: var(--text-muted); }
-.ag-tier-line .ag-tier-x { flex: none; width: 28px; height: 28px; }
-.ag-price-cell .ag-tier-add { align-self: flex-start; margin: 0; font-size: 0.75rem; }
-.ag-price-cell button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ag-price-grid .ag-charge-line { white-space: nowrap; }
+.ag-price-grid .ag-charge-model { color: var(--text-muted); font-size: 0.75rem; }
+.ag-price-grid thead .ag-charge-unit { font-weight: 400; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.ag-price-grid thead .ag-charge-unit:first-of-type { margin-top: 2px; color: var(--text-strong); }
+/* Filter values a plan can use to price this agent differently. */
+.ag-filter-values { margin: 4px 0 0; }
+.ag-filter-values summary { cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--primary); }
+.ag-filter-values .cfg-field-hint { display: block; margin: 8px 0; }
+.ag-filter-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; font-size: 0.8125rem; }
+.ag-filter-list dt { font-weight: 600; color: var(--text-strong); }
+.ag-filter-list dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 
 @media (max-width: 640px) {
   .ag-outcome-row { grid-template-columns: 1fr; }

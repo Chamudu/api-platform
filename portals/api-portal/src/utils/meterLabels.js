@@ -16,7 +16,7 @@
  * under the License.
  */
 'use strict';
-const { reportFields } = require('../scripts/agent-metering');
+const { reportFields, UNITS_METER } = require('../scripts/agent-metering');
 
 /*
  * Display text for meters and prices, shared by the settings page and the API pages: "Requests",
@@ -53,6 +53,13 @@ const COMPARE_SIGNS = {
     LESS_THAN_OR_EQUAL: '\u2264',
 };
 
+// A TOKENS meter adds up any number field, not only tokens. A meter that adds up agent units
+// (agent-metering.js, the agent's rate card) reads as "Units", and its prices as "per unit".
+const SUMMED_KEY_LABELS = Object.freeze({
+    [UNITS_METER.typeKey]: Object.freeze({ type: 'Units', unit: 'unit' }),
+});
+const summedKey = (meter) => SUMMED_KEY_LABELS[meter && meter.type === 'TOKENS' ? (meter.type_key ?? meter.typeKey) : undefined];
+
 // Our gateway's token counts: the keys the settings page suggests for a TOKENS meter, with their
 // labels. The first is a new TOKENS meter's key.
 const TOKEN_EVENT_KEYS = Object.freeze([
@@ -80,17 +87,22 @@ function tokenKeyLabel(key) {
     return known ? known.label : key;
 }
 
-function meterTypeLabel(type) {
-    return METER_TYPE_LABELS[type] || type;
+/** A meter type as the meters list shows it: "Requests", "Tokens", or "Units" for a meter given whose key it adds up. */
+function meterTypeLabel(type, meter) {
+    return summedKey(meter)?.type || METER_TYPE_LABELS[type] || type;
 }
 
 function meterTypeUnit(type) {
     return METER_TYPE_UNITS[type] || 'unit';
 }
 
-/** The unit a meter counts in, as subscribers see it: "request" or "token". A missing meter counts requests. */
+/**
+ * The unit a meter counts in, as subscribers see it: "request", "token", or "unit" for agent units.
+ * A missing meter counts requests.
+ */
 function meterUnit(meter) {
-    return meter ? meterTypeUnit(meter.type) : 'request';
+    if (!meter) return 'request';
+    return summedKey(meter)?.unit || meterTypeUnit(meter.type);
 }
 
 /** The properties a meter's prices can filter on ([{ field, eventKey }]), as the meters list shows them: "API type, HTTP method". */

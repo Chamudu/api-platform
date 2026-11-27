@@ -245,7 +245,7 @@ const loadSettingsPage = async (req, res) => {
                     description: m.description || '',
                     type: m.type,
                     typeKey: m.type_key || null,
-                    typeLabel: meterTypeLabel(m.type),
+                    typeLabel: meterTypeLabel(m.type, m),
                     filterFields: m.filter_fields.map(f => ({ field: f.field, eventKey: f.eventKey })),
                     filterFieldsText: filterFieldsLabel(m.filter_fields),
                     // A priced meter can't change or be deleted: the page says by how many plans, not which.

@@ -16,8 +16,11 @@
  * under the License.
  */
 
-// Shared by the Settings editor and the public agent page. These terms describe
-// a preview. Saving the annotation does not provision a plan or a billing meter.
+// An agent's rate card, shared by the Settings editor, the server's validation and the public agent
+// page. The agent gives each feature it reports (a capability, or one of its outcomes) a number of
+// units. Plans stay organization-wide: a usage plan prices the one "Agent units" meter, so what a
+// feature costs on a plan is its units times the plan's price per unit. Nothing reports units yet,
+// so these terms are a preview.
 (function (root) {
   'use strict';
   const key = 'api-portal.wso2.com/agent-metering-v1';
@@ -26,14 +29,28 @@
     Object.freeze({ field: 'Capability ID', eventKey: 'metadata.agentMetering.capabilityId' }),
     Object.freeze({ field: 'Outcome ID', eventKey: 'metadata.agentMetering.outcomeId' }),
   ]);
+  // The one meter every agent's units are counted on: it adds up the units each report carries.
+  const UNITS_KEY = 'metadata.agentMetering.units';
+  const UNITS_METER = Object.freeze({
+    id: 'agent-units',
+    displayName: 'Agent units',
+    description: 'Units agents report for the capabilities and outcomes they run. Plans price these units.',
+    type: 'TOKENS',
+    typeKey: UNITS_KEY,
+    filterFields: reportFields.map(f => ({ field: f.field, eventKey: f.eventKey })),
+  });
+  const MAX_UNITS = 1000000;
+
   const fresh = () => ({ discoverable: false, capabilities: [] });
   const validText = (value, limit) => typeof value === 'string' && value.trim().length > 0
     && value.length <= limit && value.trim() === value;
   const validDescription = value => typeof value === 'string' && value.length <= 4096;
   // IDs are the values a report carries and a meter filters on, so they stay plain.
   const ID = /^[a-z0-9][a-z0-9._-]{0,127}$/;
-  const toId = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  const toId = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 128).replace(/-+$/, '');
+  const validUnits = value => Number.isSafeInteger(value) && value >= 1 && value <= MAX_UNITS;
+  const UNITS_MESSAGE = 'a whole number of units from 1 to ' + MAX_UNITS.toLocaleString('en-US');
 
   function checkEntries(entries, kind, limit) {
     if (!Array.isArray(entries) || entries.length > limit) return 'Use up to ' + limit + ' ' + kind + ' entries.';
@@ -51,68 +68,35 @@
     return '';
   }
 
-  const money = value => typeof value === 'string' && /^(0|[1-9]\d{0,11})(\.\d{1,8})?$/.test(value);
-
-  function pricingProblem(rate) {
-    if (typeof rate.currency !== 'string' || !/^[A-Z]{3}$/.test(rate.currency)) return 'Enter a three-letter currency code.';
-    if (rate.model === undefined || rate.model === 'Per report') return money(rate.amount) ? '' : 'Enter a nonnegative decimal price.';
-    if (!['Volume', 'Graduated'].includes(rate.model)) return 'Choose a supported rate model.';
-    if (!Array.isArray(rate.tiers) || !rate.tiers.length || rate.tiers.length > 100) return 'Define between one and 100 price tiers.';
-    let previous = 0;
-    for (const [i, tier] of rate.tiers.entries()) {
-      if (!tier || !money(tier.amount)) return 'Enter a nonnegative price for every tier.';
-      if (i === rate.tiers.length - 1) {
-        if (tier.upTo !== '') return 'Leave the final tier open-ended.';
-      } else if (typeof tier.upTo !== 'string' || !/^[1-9]\d{0,8}$/.test(tier.upTo) || Number(tier.upTo) <= previous) {
-        return 'Use increasing whole report counts as tier boundaries.';
-      }
-      previous = Number(tier.upTo);
-    }
-    return '';
-  }
-
-  // A report count must be scoped to an agent and a capability. A price for a
-  // particular outcome needs the outcome field as well. Meter labels can vary.
-  function meterFields(meter, outcomeId) {
-    if (meter?.type !== 'REQUEST_COUNT' || !Array.isArray(meter.filterFields)) return null;
-    const required = outcomeId ? reportFields : reportFields.slice(0, 2);
-    const matches = required.map(({ eventKey }) => meter.filterFields.find(field => field.eventKey === eventKey));
-    return matches.every(Boolean) ? matches : null;
-  }
-
-  function validate(offer) {
+  // `partial` accepts outcomes that have no units yet (an offer saved before units, still being
+  // edited); a saved rate card needs them.
+  function validate(offer, { partial = false } = {}) {
     if (!offer || typeof offer.discoverable !== 'boolean') return 'Invalid offer visibility.';
     const problem = checkEntries(offer.capabilities, 'capability', 100);
     if (problem) return problem;
     for (const cap of offer.capabilities) {
       const outcomeProblem = checkEntries(cap.outcomes, 'outcome', 100);
       if (outcomeProblem) return cap.name + ': ' + outcomeProblem;
-      if (!Array.isArray(cap.rates) || cap.rates.length > 100) return 'Use up to 100 meter prices per capability.';
-      const plans = new Map();
-      for (const rate of cap.rates) {
-        if (!rate || !validText(rate.plan, 256) || !validText(rate.meter, 256)) return 'Select a plan and name each meter.';
-        // Older previews have only a display label. Keep them readable until a
-        // publisher explicitly selects a meter from Settings.
-        if (rate.meterId !== undefined && !validText(rate.meterId, 256)) return 'Select a valid meter.';
-        if (rate.outcome !== '' && !cap.outcomes.some(o => o.id === rate.outcome)) return 'Select an existing outcome for each outcome meter.';
-        const priceError = pricingProblem(rate);
-        if (priceError) return priceError;
-        const covered = plans.get(rate.plan) || new Set();
-        if (covered.has('') || covered.has(rate.outcome) || (rate.outcome === '' && covered.size)) {
-          return 'A plan can price all reports or individual outcomes. Each report must match at most one meter price.';
-        }
-        covered.add(rate.outcome);
-        plans.set(rate.plan, covered);
+      if (cap.units !== undefined && !validUnits(cap.units)) {
+        return cap.name + ': give every report ' + UNITS_MESSAGE + ', or leave it empty.';
       }
+      for (const outcome of cap.outcomes) {
+        if (outcome.units === undefined && partial) continue;
+        if (!validUnits(outcome.units)) return cap.name + ' · ' + outcome.name + ': give the outcome ' + UNITS_MESSAGE + '.';
+      }
+      if (cap.rates !== undefined) return cap.name + ': prices now come from plans. Remove the capability’s rates.';
     }
     return '';
   }
 
+  // Offers saved before units held money prices per plan (`rates`); those are dropped, and their
+  // outcomes wait for units.
   function read(annotations) {
     if (!annotations || !Object.hasOwn(annotations, key)) return fresh();
     try {
       const offer = JSON.parse(annotations[key]);
-      return validate(offer) ? null : offer;
+      (offer?.capabilities || []).forEach(cap => { if (cap) delete cap.rates; });
+      return validate(offer, { partial: true }) ? null : offer;
     } catch { return null; }
   }
 
@@ -132,9 +116,162 @@
     return offer && offer.discoverable ? offer.capabilities : [];
   }
 
+  // ── The units meter ─────────────────────────────────────────────────────
+  // 'ready' (the meter exists as expected), 'missing', or 'conflict' (its ID is taken by another meter).
+  function unitsMeterState(meters) {
+    const meter = (meters || []).find(m => m && m.id === UNITS_METER.id);
+    if (!meter) return 'missing';
+    return meter.type === UNITS_METER.type && meter.typeKey === UNITS_KEY ? 'ready' : 'conflict';
+  }
+
+  // ── What a feature costs on a plan ──────────────────────────────────────
+  // A plan price's filters name meter properties; the units meter's are the report fields.
+  const DIMENSIONS = { 'agent id': 'agentId', 'capability id': 'capabilityId', 'outcome id': 'outcomeId' };
+
+  // Whether a report with these values matches one price filter, as Moesif matches it: a report that
+  // lacks the property matches no filter on it, not even an exclusion.
+  function filterMatches(filter, dims) {
+    const value = dims[DIMENSIONS[String(filter?.field || '').trim().toLowerCase()]];
+    const values = Array.isArray(filter?.values) ? filter.values : [];
+    if (value === undefined || value === null || value === '') return false;
+    switch (String(filter.operator || '').toUpperCase()) {
+      case 'EQUALS': return values[0] === value;
+      case 'IN': return values.includes(value);
+      case 'NOT_EQUALS': return values[0] !== value;
+      case 'NOT_IN': return !values.includes(value);
+      case 'STARTS_WITH': return typeof values[0] === 'string' && value.startsWith(values[0]);
+      default: return false; // numeric comparisons never match an ID
+    }
+  }
+
+  /**
+   * How a plan charges one feature. `pricing` is the plan's pricing as the REST API returns it, or
+   * null for a free plan; `dims` is { agentId, capabilityId, outcomeId }. Returns
+   *   { kind: 'free' }  a free plan       { kind: 'flat' }  a flat rate plan
+   *   { kind: 'none' }  a usage plan with no price for these units
+   *   { kind: 'usage', currency, price }  the plan's price that counts them.
+   * Plans refuse two prices that count the same report, so at most one matches.
+   */
+  function planPrice(pricing, dims) {
+    if (!pricing) return { kind: 'free' };
+    if (pricing.pricingType === 'FLAT_RATE') return { kind: 'flat' };
+    const price = (pricing.prices || []).find(p => p && p.meterId === UNITS_METER.id
+      && (p.filters || []).every(f => filterMatches(f, dims)));
+    return price ? { kind: 'usage', currency: pricing.currency, price } : { kind: 'none' };
+  }
+
+  // Decimal strings, multiplied and divided exactly with BigInt: never through floating point.
+  function decimal(text) {
+    const [whole, fraction = ''] = String(text).split('.');
+    return { n: BigInt(whole + fraction), scale: fraction.length };
+  }
+  function formatDecimal(n, scale) {
+    const digits = n.toString().padStart(scale + 1, '0');
+    const whole = scale ? digits.slice(0, -scale) : digits;
+    const fraction = (scale ? digits.slice(-scale) : '').replace(/0+$/, '').padEnd(2, '0');
+    return whole + '.' + fraction;
+  }
+  // amount × units ÷ per, kept to 12 decimal places (rounded half up), at least 2 shown.
+  function times(amount, units, per = 1) {
+    const { n, scale } = decimal(amount);
+    const total = n * BigInt(units);
+    if (per === 1) return formatDecimal(total, scale);
+    const SCALE = 12n;
+    const divisor = BigInt(per);
+    const scaled = (total * 10n ** SCALE * 2n + divisor) / (2n * divisor);
+    return formatDecimal(scaled, scale + Number(SCALE));
+  }
+
+  /**
+   * What `units` cost under a usage price: { model: 'PER_UNIT', amount } (per report of the feature),
+   * or { model, tiers: [{ upTo, amount, flatAmount }] } for VOLUME and GRADUATED, where a tier's
+   * amount is what one report of the feature costs at that tier's unit price and `upTo` is in units.
+   */
+  function featureCharge(price, units) {
+    if (!price || !validUnits(units)) return null;
+    if (price.pricingModel === 'PER_UNIT') {
+      return { model: 'PER_UNIT', amount: times(price.unitAmount || '0', units, price.unitQuantity || 1) };
+    }
+    return {
+      model: price.pricingModel,
+      tiers: (price.tiers || []).map(t => ({
+        upTo: t.upTo ?? null,
+        amount: t.unitAmount !== null && t.unitAmount !== undefined ? times(t.unitAmount, units) : null,
+        flatAmount: t.flatAmount ?? null,
+      })),
+    };
+  }
+
+  const count = n => Number(n).toLocaleString('en-US');
+  /**
+   * What one report of a feature costs on a plan, as lines of text: a single line, or for a tiered
+   * price its model and then a line per tier ("1,001–5,000 units: 0.50 USD").
+   */
+  function chargeSummary(pricing, dims, units) {
+    if (!validUnits(units)) return ['—'];
+    const found = planPrice(pricing, dims);
+    if (found.kind === 'free') return ['Included (free plan)'];
+    if (found.kind === 'flat') return ['Included in the plan fee'];
+    if (found.kind === 'none') return ['Not charged on this plan'];
+    const charge = featureCharge(found.price, units);
+    if (charge.model === 'PER_UNIT') return [charge.amount + ' ' + found.currency];
+    const ranges = tierRanges(charge.tiers);
+    return [charge.model === 'VOLUME' ? 'Volume' : 'Graduated'].concat(charge.tiers.map((tier, i) => {
+      const range = ranges[i];
+      const parts = [];
+      if (tier.amount !== null) parts.push(tier.amount + ' ' + found.currency);
+      if (tier.flatAmount !== null) parts.push('+ ' + tier.flatAmount + ' ' + found.currency + ' for the tier');
+      return range + ': ' + (parts.join(' ') || '0.00 ' + found.currency);
+    }));
+  }
+
+  const PERIODS = { MONTH: 'month', YEAR: 'year' };
+  // A tier's range in units: "up to 1,000 units", "1,001–5,000 units", "above 5,000 units".
+  function tierRanges(tiers) {
+    let from = 0;
+    return tiers.map(tier => {
+      const upTo = tier.upTo ?? null;
+      const range = upTo === null ? (from ? 'above ' + count(from) + ' units' : 'all units')
+        : (from ? count(from + 1) + '–' : 'up to ') + count(upTo) + ' units';
+      if (upTo !== null) from = upTo;
+      return range;
+    });
+  }
+  // One usage price as its price per unit, as lines of text.
+  function unitPriceLines(price, currency) {
+    if (price.pricingModel === 'PER_UNIT') {
+      const per = price.unitQuantity > 1 ? count(price.unitQuantity) + ' units' : 'unit';
+      return [(price.unitAmount || '0') + ' ' + currency + ' per ' + per];
+    }
+    const ranges = tierRanges(price.tiers || []);
+    return [price.pricingModel === 'VOLUME' ? 'Volume' : 'Graduated'].concat((price.tiers || []).map((t, i) => {
+      const parts = [];
+      const zero = !/[1-9]/.test(String(t.unitAmount ?? ''));
+      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(t.unitAmount + ' ' + currency + ' per unit');
+      if (t.flatAmount !== null && t.flatAmount !== undefined) parts.push('+ ' + t.flatAmount + ' ' + currency + ' for the tier');
+      return ranges[i] + ': ' + (parts.join(' ') || 'free');
+    }));
+  }
+
+  /**
+   * What a plan charges for an agent's units, as lines of text, for a column heading: its price per
+   * unit (and how it is billed), "Free", a flat fee that includes the features, or why it charges none.
+   * Only prices that can apply to this agent count (a price filtered to another agent does not).
+   */
+  function planUnitSummary(pricing, agentId) {
+    if (!pricing) return ['Free plan'];
+    const period = PERIODS[pricing.billingPeriod] || String(pricing.billingPeriod || 'month').toLowerCase();
+    if (pricing.pricingType === 'FLAT_RATE') return [pricing.flatAmount + ' ' + pricing.currency + ' per ' + period, 'Features included'];
+    const agentOnly = f => DIMENSIONS[String(f?.field || '').trim().toLowerCase()] !== 'agentId' || filterMatches(f, { agentId });
+    const prices = (pricing.prices || []).filter(p => p && p.meterId === UNITS_METER.id && (p.filters || []).every(agentOnly));
+    if (!prices.length) return ['No price for agent units'];
+    if (prices.length > 1) return ['Price per unit depends on the capability or outcome', 'Billed every ' + period];
+    return unitPriceLines(prices[0], pricing.currency).concat(['Billed every ' + period]);
+  }
+
   const api = {
-    key, read, write, validate, publicCapabilities, meterFields, reportFields, toId,
-    validAmount: money, priceProblem: pricingProblem,
+    key, read, write, validate, publicCapabilities, reportFields, toId, validUnits, MAX_UNITS,
+    UNITS_METER, unitsMeterState, planPrice, featureCharge, chargeSummary, planUnitSummary,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.agentMetering = api;

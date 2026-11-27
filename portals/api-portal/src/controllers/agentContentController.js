@@ -55,18 +55,51 @@ function discoverableCapabilities(agent) {
 }
 
 
-// What the agent page shows: only prices for plans the page lists (so never a plan the agent
-// stopped offering, or a paid plan that is not sellable), under each plan's display name.
-function capabilityOffer(agent, plans) {
-    const planNames = new Map(plans.map((plan) => [plan.id, plan.displayName || plan.id]));
-    return discoverableCapabilities(agent).map((cap) => ({
-        ...cap,
-        rates: cap.rates.filter((rate) => planNames.has(rate.plan)).map((rate) => ({
-            ...rate,
-            planName: planNames.get(rate.plan),
-            tiered: ['Volume', 'Graduated'].includes(rate.model),
-        })),
+// What the agent page shows for each capability: a row per reported feature (every report, when the
+// capability has units of its own, then each outcome) with its units, and what one report costs on
+// each plan the page lists; each plan's column heading gives its price per unit. Prices come from the
+// plans (agentMetering.chargeSummary, planUnitSummary). `example` walks through one report on one plan.
+function capabilityOffer(agent, plans, agentId) {
+    const columns = plans.map((plan) => ({
+        name: plan.displayName || plan.id,
+        pricing: plan.pricing || null,
+        unitLines: agentMetering.planUnitSummary(plan.pricing || null, agentId),
     }));
+    const units = (n) => (agentMetering.validUnits(n) ? n.toLocaleString('en-US') : '—');
+    return discoverableCapabilities(agent).map((cap) => {
+        const rows = [];
+        if (cap.units !== undefined) {
+            rows.push({ label: 'Every report', what: `${cap.name} report`, units: cap.units, dims: { agentId, capabilityId: cap.id } });
+        }
+        cap.outcomes.forEach((o) => rows.push({ label: o.name, what: `“${o.name}” outcome`, code: o.id, description: o.description, units: o.units,
+            dims: { agentId, capabilityId: cap.id, outcomeId: o.id } }));
+        return {
+            ...cap,
+            plans: columns.map(({ name, unitLines }) => ({ name, unitLines })),
+            rows: rows.map((row) => ({
+                label: row.label, code: row.code, description: row.description, units: units(row.units),
+                charges: columns.map((c) => ({ lines: agentMetering.chargeSummary(c.pricing, row.dims, row.units) })),
+            })),
+            example: priceExample(rows, columns),
+        };
+    });
+}
+
+// One feature with units on the first plan that charges it per unit, outcomes first: "One “Resolved”
+// outcome on Pro uses 50 units at 0.01 USD per unit: 0.50 USD."
+function priceExample(rows, columns) {
+    const ordered = [...rows.filter((r) => r.code), ...rows.filter((r) => !r.code)];
+    for (const column of columns) {
+        for (const row of ordered) {
+            const found = agentMetering.planPrice(column.pricing, row.dims);
+            if (found.kind !== 'usage' || found.price.pricingModel !== 'PER_UNIT' || !agentMetering.validUnits(row.units)) continue;
+            const charge = agentMetering.featureCharge(found.price, row.units);
+            const per = found.price.unitQuantity > 1 ? `${found.price.unitQuantity.toLocaleString('en-US')} units` : 'unit';
+            return `One ${row.what} on ${column.name} uses ${row.units.toLocaleString('en-US')} units at `
+                + `${found.price.unitAmount} ${found.currency} per ${per}: ${charge.amount} ${found.currency}.`;
+        }
+    }
+    return null;
 }
 
 const AGENT = constants.API_TYPE.AGENT;
@@ -451,7 +484,7 @@ const loadAgent = async (req, res, next) => {
             isAuthenticated: req.isAuthenticated(),
             apiMetadata: metadata,
             agentView: viewModel,
-            capabilityOffer: capabilityOffer(metadata.agent, subscriptionPlans),
+            capabilityOffer: capabilityOffer(metadata.agent, subscriptionPlans, apiHandle),
             subscriptionPlans,
             subscriptions,
             hasPaidPlans: subscriptionPlans.some((plan) => plan.paid),

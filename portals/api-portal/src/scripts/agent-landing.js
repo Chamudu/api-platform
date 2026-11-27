@@ -191,38 +191,3 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-
-// Estimate the publisher's proposed unit rate without hitting checkout. Amounts
-// are decimal strings; preserve their precision for fractional per-report rates.
-document.querySelectorAll('[data-offer-amount]').forEach(function (input) {
-  function updateEstimate() {
-    const output = input.closest('tr').querySelector('output');
-    if (!/^\d+$/.test(input.value) || !input.validity.valid) {
-      output.textContent = 'Enter a whole count from 0 to 1,000,000.';
-      return;
-    }
-    const count = Number(input.value);
-    const tiers = input.dataset.offerTiers ? JSON.parse(input.dataset.offerTiers)
-      : [{ upTo: '', amount: input.dataset.offerAmount }];
-    const precision = Math.max(...tiers.map(t => (t.amount.split('.')[1] || '').length));
-    let total = 0n;
-    let previous = 0;
-    for (const tier of tiers) {
-      const limit = tier.upTo ? Number(tier.upTo) : Infinity;
-      const [whole, fraction = ''] = tier.amount.split('.');
-      const price = BigInt(whole + fraction.padEnd(precision, '0'));
-      if (input.dataset.offerModel === 'Volume') {
-        if (count <= limit) { total = price * BigInt(count); break; }
-      } else {
-        total += price * BigInt(Math.min(count, limit) - previous);
-        if (count <= limit) break;
-      }
-      previous = limit;
-    }
-    const scaled = total.toString().padStart(precision + 1, '0');
-    const value = precision ? scaled.slice(0, -precision) + '.' + scaled.slice(-precision) : scaled;
-    output.textContent = input.dataset.offerCurrency + ' ' + value;
-  }
-  input.addEventListener('input', updateEstimate);
-  updateEstimate();
-});

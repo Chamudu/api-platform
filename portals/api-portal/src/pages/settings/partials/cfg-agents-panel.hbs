@@ -455,16 +455,18 @@
           {{#if showMonetization}}
           <!-- Step 5: Capabilities and pricing. Last, so the step numbers stay the same when monetization is off. -->
           <div class="cfg-wizard-step" id="ag-wstep-4" style="display:none; max-width:720px;">
-            <p class="cfg-wstep-desc">The business capabilities this agent offers, the outcomes it reports, and a preview price for each plan. Everything here is optional.</p>
+            <p class="cfg-wstep-desc">The business capabilities this agent offers, the outcomes it reports, and how many units each is worth. Plans set the price per unit. Everything here is optional.</p>
             <section class="cfg-form-card" id="ag-metering">
               <div class="cfg-form-card-head">
                 <h3 class="cfg-form-card-title">Capabilities &amp; pricing</h3>
-                <p class="cfg-form-card-desc">Each capability counts reports with one count meter from Settings → Meters. Price every report, or each outcome separately, per plan.</p>
+                <p class="cfg-form-card-desc">Give each outcome, and optionally every report of a capability, a number of units. A usage plan that prices the organization’s Agent units meter charges units times its price per unit, so one plan works for every agent.</p>
               </div>
+              <p class="cfg-field-hint ag-units-meter" id="ag-units-meter" role="status"></p>
               <div id="ag-capabilities"></div>
               <button type="button" class="cfg-btn-secondary cfg-btn-sm" id="ag-add-capability"><i class="bi bi-plus-lg"></i> Add capability</button>
+              <div id="ag-plan-charges" class="ag-plan-charges"></div>
               <label class="ag-offer-visibility">
-                <input type="checkbox" id="ag-show-offer">Show these capabilities and prices on the agent page.
+                <input type="checkbox" id="ag-show-offer">Show these capabilities, their units and plan prices on the agent page.
               </label>
               <p id="ag-offer-status" class="cfg-form-card-desc" role="status"></p>
             </section>

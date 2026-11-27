@@ -396,11 +396,12 @@ function validateMetadata(problems, metadata) {
     }
 }
 
-// Capability prices (Settings → Agents → Pricing), stored as one annotation: the editor's own
-// rules, and prices only for plans this agent offers. With monetization off the editor is hidden
-// and the annotation is not shown anywhere, so it is kept as it is rather than blocking a save:
-// the caller passes `checkMetering` only while monetization is on.
-function validateMetering(problems, annotations, plans) {
+// The agent's rate card (Settings → Agents → Pricing: capabilities, outcomes and their units),
+// stored as one annotation and checked with the editor's own rules. Prices come from the plans,
+// so the rate card names none. With monetization off the editor is hidden and the annotation is
+// not shown anywhere, so it is kept as it is rather than blocking a save: the caller passes
+// `checkMetering` only while monetization is on.
+function validateMetering(problems, annotations) {
     if (!isPlainObject(annotations)
         || !Object.hasOwn(annotations, agentMetering.key)) {
         return;
@@ -416,11 +417,6 @@ function validateMetering(problems, annotations, plans) {
     const problem = agentMetering.validate(offer);
     if (problem) {
         problems.add(`Field '${field}' is invalid. ${problem}`);
-        return;
-    }
-    const offered = new Set(Array.isArray(plans) ? plans : []);
-    if (offer.capabilities.some((cap) => cap.rates.some((rate) => !offered.has(rate.plan)))) {
-        problems.add(`Field '${field}' prices a plan this agent does not offer. Add the plan to spec.subscriptionPlans, or remove its prices.`);
     }
 }
 
@@ -726,7 +722,7 @@ function validateAgentArtifact(metadataIn, specIn, uploads, { maxDefinitionBytes
     if (isPresent(spec.subscriptionPlans) && !types.includes(API)) {
         problems.add("Field 'spec.subscriptionPlans' is allowed only when spec.types includes API. Remove the plans, or add API and an interface.");
     }
-    if (checkMetering) validateMetering(problems, metadata.annotations, spec.subscriptionPlans);
+    if (checkMetering) validateMetering(problems, metadata.annotations);
 
     // Skills: from the Agent Card when there is an A2A interface, else optional in the YAML.
     if (isPresent(spec.skills)) {

@@ -246,25 +246,31 @@ test('plans only when types includes API', () => {
     assert.deepEqual(ok(a2aApi(a2a(), { subscriptionPlans: ['Gold'] }), C).spec.subscriptionPlans, ['Gold']);
 });
 
-test('capability prices: checked only with monetization on, and only for the agent\'s own plans', () => {
+test('rate card: checked only with monetization on, with units and no prices of its own', () => {
     const KEY = 'api-portal.wso2.com/agent-metering-v1';
     const FIELD = `metadata.annotations.${KEY}`;
-    const rate = (plan) => ({ meter: 'Reports', meterId: 'reports', plan, outcome: '', model: 'Per report', amount: '0.25', currency: 'USD' });
     const offer = (capability) => ({ name: 'agent-a', annotations: { [KEY]: JSON.stringify({ discoverable: true, capabilities: [capability] }) } });
-    const cap = (extra = {}) => ({ id: 'triage', name: 'Triage', description: '', outcomes: [], rates: [rate('Gold')], ...extra });
+    const outcome = (extra = {}) => ({ id: 'resolved', name: 'Resolved', description: '', units: 50, ...extra });
+    const cap = (extra = {}) => ({ id: 'triage', name: 'Triage', description: '', units: 2, outcomes: [outcome()], ...extra });
+    // Plans no longer matter: the rate card names none, so any plan list is fine.
     const spec = a2aApi(a2a(), { subscriptionPlans: ['Gold'] });
     const on = { checkMetering: true };
 
     assert.ok(ok(spec, C, on, offer(cap())));
-    rejects(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C,
-        `Field '${FIELD}' prices a plan this agent does not offer. Add the plan to spec.subscriptionPlans, or remove its prices.`, on, offer(cap()));
+    assert.ok(ok(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C, on, offer(cap({ units: undefined }))));
     rejects(spec, C, `Field '${FIELD}' is invalid. Give each capability an ID of up to 128 lowercase letters, digits, dots, hyphens or underscores, starting with a letter or digit.`,
         on, offer(cap({ id: 'Triage Invoices' })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Enter a nonnegative decimal price.`,
-        on, offer(cap({ rates: [{ ...rate('Gold'), amount: '-1' }] })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of units from 1 to 1,000,000.`,
+        on, offer(cap({ outcomes: [outcome({ units: undefined })] })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of units from 1 to 1,000,000.`,
+        on, offer(cap({ outcomes: [outcome({ units: 1.5 })] })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage: give every report a whole number of units from 1 to 1,000,000, or leave it empty.`,
+        on, offer(cap({ units: 0 })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage: prices now come from plans. Remove the capability’s rates.`,
+        on, offer(cap({ rates: [] })));
     rejects(spec, C, `Field '${FIELD}' is invalid.`, on, { name: 'agent-a', annotations: { [KEY]: '{not json' } });
     // Monetization off: the editor is hidden, so a stored offer never blocks a save.
-    assert.ok(ok(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C, {}, offer(cap({ id: 'Triage Invoices' }))));
+    assert.ok(ok(spec, C, {}, offer(cap({ id: 'Triage Invoices' }))));
 });
 
 test('skills: id, name and description required, ids unique', () => {

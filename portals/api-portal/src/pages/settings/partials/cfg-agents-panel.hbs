@@ -461,14 +461,18 @@
                 <h3 class="cfg-form-card-title">Capabilities &amp; pricing</h3>
                 <p class="cfg-form-card-desc">Give each outcome, and optionally every report of a capability, a number of units. A usage plan that prices the organization’s Agent units meter charges units times its price per unit, so one plan works for every agent.</p>
               </div>
+              <div class="ag-offer-switch">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" role="switch" id="ag-show-offer" aria-describedby="ag-show-offer-state">
+                  <label class="form-check-label" for="ag-show-offer">Show capability pricing on the agent page</label>
+                </div>
+                <p class="cfg-field-hint" id="ag-show-offer-state"></p>
+              </div>
               <p class="cfg-field-hint ag-units-meter" id="ag-units-meter" role="status"></p>
               <div id="ag-capabilities"></div>
               <div id="ag-skill-suggestions"></div>
               <button type="button" class="cfg-btn-secondary cfg-btn-sm" id="ag-add-capability"><i class="bi bi-plus-lg"></i> Add a custom capability</button>
               <div id="ag-plan-charges" class="ag-plan-charges"></div>
-              <label class="ag-offer-visibility">
-                <input type="checkbox" id="ag-show-offer">Show these capabilities, their units and plan prices on the agent page.
-              </label>
               <p id="ag-offer-status" class="cfg-form-card-desc" role="status"></p>
             </section>
           </div>

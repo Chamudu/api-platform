@@ -22,7 +22,7 @@
         </tr></thead>
         <tbody>{{#each rows}}<tr>
           <th scope="row">{{label}}{{#if code}} <code>{{code}}</code>{{/if}}{{#if description}}<div class="mc-accordion-desc">{{description}}</div>{{/if}}</th>
-          <td>{{units}}</td>
+          <td>{{units}}{{#if unitsNote}}<div class="mc-accordion-desc">{{unitsNote}}</div>{{/if}}</td>
           {{#each charges}}<td>{{#each lines}}<div>{{this}}</div>{{/each}}</td>{{/each}}
         </tr>{{/each}}</tbody>
       </table></div>

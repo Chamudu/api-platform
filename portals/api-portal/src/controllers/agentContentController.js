@@ -69,16 +69,21 @@ function capabilityOffer(agent, plans, agentId, unitsMeters) {
     const units = (n) => (agentMetering.validUnits(n) ? n.toLocaleString('en-US') : '—');
     return discoverableCapabilities(agent).map((cap) => {
         const rows = [];
+        const own = agentMetering.validUnits(cap.units);
         if (cap.units !== undefined) {
-            rows.push({ label: 'Every report', what: `${cap.name} report`, units: cap.units, dims: { agentId, capabilityId: cap.id } });
+            rows.push({ label: 'Every report', what: `${cap.name} report`, units: cap.units, dims: { agentId, capabilityId: cap.id },
+                description: cap.outcomes.length ? 'Charged alone when no outcome is reported; otherwise added to the outcome below.' : '' });
         }
-        cap.outcomes.forEach((o) => rows.push({ label: o.name, what: `“${o.name}” outcome`, code: o.id, description: o.description, units: o.units,
+        // One report of an outcome is one event: the outcome's units plus the capability's own.
+        cap.outcomes.forEach((o) => rows.push({ label: o.name, what: `“${o.name}” outcome`, code: o.id, description: o.description,
+            units: agentMetering.reportUnits(cap, o),
+            unitsNote: own && agentMetering.validUnits(o.units) ? `${units(o.units)} + ${units(cap.units)} per report` : '',
             dims: { agentId, capabilityId: cap.id, outcomeId: o.id } }));
         return {
             ...cap,
             plans: columns.map(({ name, unitLines }) => ({ name, unitLines })),
             rows: rows.map((row) => ({
-                label: row.label, code: row.code, description: row.description, units: units(row.units),
+                label: row.label, code: row.code, description: row.description, units: units(row.units), unitsNote: row.unitsNote || '',
                 charges: columns.map((c) => ({ lines: agentMetering.chargeSummary(c.pricing, row.dims, row.units, unitsMeters) })),
             })),
             example: priceExample(rows, columns, unitsMeters),

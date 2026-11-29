@@ -186,3 +186,30 @@ test('any Units meter counts agent units, whatever its ID', () => {
     assert.deepEqual(m.chargeSummary(pricing, dims, 50, ['agent-capability-meter']), ['3.75 USD']);
     assert.deepEqual(m.planUnitSummary(pricing, 'support', ['agent-capability-meter']), ['0.15 USD per 2 units', 'Billed every month']);
 });
+
+test('inlineCharge: one short line of what a report costs on each offered plan', () => {
+    const plans = [
+        { name: 'Pro', pricing: usage([perUnit('0.01')]) },
+        { name: 'Grad', pricing: usage([{ meterId: 'agent-units', filters: [], pricingModel: 'GRADUATED',
+            tiers: [{ upTo: 1000, unitAmount: '0', flatAmount: null }, { upTo: null, unitAmount: '0.01', flatAmount: null }] }]) },
+        { name: 'Flat', pricing: { pricingType: 'FLAT_RATE', currency: 'USD', flatAmount: '10', prices: [] } },
+        { name: 'Free', pricing: null },
+        { name: 'Requests', pricing: usage([{ ...perUnit('1'), meterId: 'requests' }]) },
+    ];
+    assert.equal(m.inlineCharge(plans, dims, 50),
+        '= 0.50 USD on Pro · 0.00–0.50 USD on Grad, by usage tier · included on Flat and Free · not charged on Requests');
+    assert.equal(m.inlineCharge([plans[0]], dims, 1), '= 0.01 USD on Pro');
+    assert.equal(m.inlineCharge(plans.slice(2, 4), dims, 5), '= included on Flat and Free');
+    assert.equal(m.inlineCharge(plans, dims, undefined), '');
+    assert.equal(m.inlineCharge(plans, dims, '2.5'), '');
+    assert.equal(m.inlineCharge([], dims, 5), '');
+});
+
+test('reportUnits: an outcome report adds the capability units per report', () => {
+    const cap = { units: 1, outcomes: [] };
+    assert.equal(m.reportUnits(cap, { units: 2 }), 3);
+    assert.equal(m.reportUnits({ outcomes: [] }, { units: 2 }), 2); // no units of its own
+    assert.equal(m.reportUnits(cap), 1); // a report without an outcome
+    assert.equal(m.reportUnits(cap, { units: '2.5' }), '2.5'); // invalid units stay visible as invalid
+    assert.equal(m.reportUnits({ units: 'x' }, { units: 4 }), 4);
+});

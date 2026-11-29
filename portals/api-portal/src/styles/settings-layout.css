@@ -3295,27 +3295,59 @@ td.ag-kinds { white-space: nowrap; }
 .ag-suggest-name code { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
 .ag-suggest-desc { font-size: 0.8125rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ag-suggest-item > button { flex: none; }
-.ag-offer-visibility {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-  cursor: pointer;
-}
+/* Whether consumers see the pricing: first in the step, with what it means. */
+.ag-offer-switch { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sunken); }
+.ag-offer-switch .form-check-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); cursor: pointer; }
+.ag-offer-switch .form-check-input { cursor: pointer; }
+.ag-offer-switch .cfg-field-hint { display: block; margin: 4px 0 0; }
+.ag-offer-switch .cfg-field-hint:empty { display: none; }
+
+/* Above the capabilities: the summary, the plan whose prices are shown, expand/collapse all. */
+.ag-cap-toolbar:empty { display: none; }
+.ag-cap-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 10px; }
+.ag-offer-overview { margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.ag-overview-problem { color: var(--danger); font-weight: 600; }
+.ag-cap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ag-preview-plan { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.ag-preview-plan .cfg-form-input { width: auto; min-width: 9rem; padding-top: 4px; padding-bottom: 4px; font-size: 0.8125rem; }
+.ag-cap-tools .ag-tool-btn { padding: 4px 10px; font-size: 0.75rem; }
+
+/* A capability with no outcomes: a starting point. */
+.ag-outcome-start > .cfg-form-card-desc { margin: 0 0 8px; }
+.ag-outcome-start-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 #ag-offer-status:empty { display: none; }
 
 /* An outcome: name, ID, units and meaning on one line, with its remove button. */
 .ag-outcome-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 6.5rem 1.4fr auto;
+  grid-template-columns: 1.3fr 6.5rem 1.7fr auto;
   gap: 12px;
   align-items: end;
   margin-bottom: 12px;
 }
 .ag-offer-group .ag-outcome-row > button { margin: 0 0 4px; }
 .ag-units-field .cfg-form-input[aria-invalid="true"] { border-color: var(--danger); }
+/* What one report costs on the agent's plans, under its units field. */
+.ag-units-price { display: block; margin-top: 6px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.ag-units-price:empty { display: none; }
+.ag-outcome-row > .ag-units-price { grid-column: 1 / -1; margin-top: -4px; }
+/* A name with its ID under it: text that follows the name, an input after "Edit", or locked once saved. */
+.ag-name-cell { min-width: 0; }
+.ag-name-cell > label.cfg-form-group { margin-bottom: 0; }
+.ag-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-top: 6px; font-size: 0.75rem; color: var(--text-muted); }
+.ag-id-label { font-weight: 600; }
+.ag-id-value { font-size: 0.75rem; color: var(--text-strong); word-break: break-all; }
+.ag-id-edit { padding: 0; border: none; background: none; font-size: 0.75rem; font-weight: 600; color: var(--primary); cursor: pointer; }
+.ag-id-edit:hover { text-decoration: underline; }
+.ag-id-locked { display: inline-flex; align-items: baseline; gap: 4px; }
+.ag-id-locked .bi { font-size: 0.6875rem; }
+.ag-id-locked { cursor: help; }
+.ag-id-note { flex: 1 0 100%; order: 3; margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+.ag-id-note .bi { font-size: 0.6875rem; }
+.ag-id > label.cfg-form-group { flex: 1 0 100%; margin: 0; }
+/* The outcome row's inputs line up at the top, under labels of equal height. */
+.ag-outcome-row { align-items: start; }
+.ag-offer-group .ag-outcome-row > button { margin: 27px 0 0; }
 
 /* The organization's Agent units meter: ready, missing (with a create button) or taken. */
 .ag-units-meter { display: block; margin: 0 0 14px; }
@@ -3332,7 +3364,19 @@ td.ag-kinds { white-space: nowrap; }
 .ag-price-grid { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 .ag-price-grid th,
 .ag-price-grid td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-.ag-price-grid tbody tr:last-child > * { border-bottom: none; }
+.ag-price-grid tbody:last-child tr:last-child > * { border-bottom: none; }
+/* A capability's group: its row as a heading, its outcomes indented under it; the outcomes fold. */
+.ag-price-grid .ag-charge-cap > * { background: var(--surface-sunken); }
+.ag-price-grid .ag-charge-cap th { min-width: 180px; }
+.ag-price-grid .ag-charge-outcome th { padding-left: 36px; font-weight: 500; }
+.ag-charge-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none;
+  font: inherit; font-weight: 600; color: var(--text-strong); cursor: pointer; text-align: left; }
+.ag-charge-toggle .bi { font-size: 0.6875rem; color: var(--text-muted); transition: transform .15s ease; }
+.ag-charge-toggle[aria-expanded="true"] .bi { transform: rotate(90deg); }
+.ag-charge-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.ag-price-grid .ag-charge-cap code { display: inline; margin: 0 0 0 8px; }
+.ag-charge-count { margin-left: 8px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.ag-price-grid .ag-charge-sub { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); white-space: normal; }
 .ag-price-grid thead th { font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .ag-price-grid tbody th { font-weight: 600; color: var(--text-strong); min-width: 140px; }
 .ag-price-grid tbody th code { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }

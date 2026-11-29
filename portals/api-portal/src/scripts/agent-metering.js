@@ -235,6 +235,49 @@
     }));
   }
 
+  /**
+   * One line for a units field: what one report costs on each plan the agent offers
+   * ([{ name, pricing }]), grouped so it stays short: "= 0.50 USD on Pro · 0.00–0.50 USD on Grad, by
+   * usage tier · included on Flat and Free · not charged on Requests". '' without units or plans.
+   */
+  function inlineCharge(plans, dims, units, unitsMeters) {
+    if (!validUnits(units) || !plans || !plans.length) return '';
+    const priced = [];
+    const included = [];
+    const notCharged = [];
+    for (const plan of plans) {
+      const found = planPrice(plan.pricing, dims, unitsMeters);
+      if (found.kind === 'free' || found.kind === 'flat') { included.push(plan.name); continue; }
+      if (found.kind === 'none') { notCharged.push(plan.name); continue; }
+      const charge = featureCharge(found.price, units);
+      if (charge.model === 'PER_UNIT') {
+        priced.push(charge.amount + ' ' + found.currency + ' on ' + plan.name);
+        continue;
+      }
+      const amounts = charge.tiers.map(t => t.amount).filter(a => a !== null);
+      const sorted = amounts.slice().sort((a, b) => Number(a) - Number(b));
+      const span = !sorted.length ? '0.00' : sorted[0] === sorted[sorted.length - 1] ? sorted[0]
+        : sorted[0] + '–' + sorted[sorted.length - 1];
+      priced.push(span + ' ' + found.currency + ' on ' + plan.name + ', by usage tier');
+    }
+    const and = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+    const parts = priced.slice();
+    if (included.length) parts.push('included on ' + and(included));
+    if (notCharged.length) parts.push('not charged on ' + and(notCharged));
+    return '= ' + parts.join(' · ');
+  }
+
+  /**
+   * The units one report of an outcome adds up: the capability's own units, charged on every report,
+   * plus the outcome's (architecture §5: a single event). An outcome without valid units is returned
+   * as it is, so callers show it as missing.
+   */
+  function reportUnits(cap, outcome) {
+    if (!outcome) return cap.units;
+    if (!validUnits(outcome.units) || !validUnits(cap.units)) return outcome.units;
+    return cap.units + outcome.units;
+  }
+
   const PERIODS = { MONTH: 'month', YEAR: 'year' };
   // A tier's range in units: "up to 1,000 units", "1,001–5,000 units", "above 5,000 units".
   function tierRanges(tiers) {
@@ -282,7 +325,7 @@
 
   const api = {
     key, read, write, validate, publicCapabilities, reportFields, toId, validUnits, MAX_UNITS,
-    UNITS_METER, unitsMeterIds, unitsMeterState, planPrice, featureCharge, chargeSummary, planUnitSummary,
+    UNITS_METER, unitsMeterIds, unitsMeterState, planPrice, featureCharge, chargeSummary, inlineCharge, reportUnits, planUnitSummary,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.agentMetering = api;

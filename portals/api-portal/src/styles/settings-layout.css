@@ -3162,8 +3162,6 @@
 .ag-card-skills-list { list-style: none; margin: 0; padding: 0; }
 .ag-card-skill, .ag-card-skills-empty { padding: 14px 16px; }
 .ag-card-skill + .ag-card-skill { border-top: 1px solid var(--border, #dfe3ea); }
-.ag-card-skill-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ag-card-skill-head > .cfg-btn-secondary { flex: none; margin: -3px 0; padding: 4px 12px; font-size: .75rem; white-space: nowrap; }
 .ag-card-skill-name { margin: 0; font-size: .875rem; font-weight: 600; color: var(--text-strong); }
 .ag-card-skill-desc { margin: 4px 0 0; font-size: .8125rem; color: var(--text-muted); line-height: 1.45; }
 .ag-card-skill-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -3228,8 +3226,75 @@ td.ag-kinds { white-space: nowrap; }
   font-family: var(--font-family-mono);
   font-size: 0.75rem;
 }
+#ag-capabilities:empty { display: none; }
 #ag-capabilities { margin-bottom: 12px; }
 #ag-add-capability { margin-top: 4px; }
+
+/* A capability: a summary line that opens on its fields. */
+.ag-cap-list { display: flex; flex-direction: column; gap: 8px; }
+.ag-cap { border: 1px solid var(--border); border-radius: 8px; background: var(--white); }
+.ag-cap[open] { box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+.ag-cap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.ag-cap-head::-webkit-details-marker { display: none; }
+.ag-cap-head::before {
+  content: "\F285"; /* bi-chevron-right */
+  font-family: "bootstrap-icons";
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  transition: transform .15s ease;
+}
+.ag-cap[open] > .ag-cap-head::before { transform: rotate(90deg); }
+.ag-cap-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 8px; }
+.ag-cap-title { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--text-strong); }
+.ag-cap-title code { font-size: 0.75rem; color: var(--text-muted); }
+.ag-cap-meta { color: var(--text-muted); margin-left: auto; }
+.ag-cap-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.ag-cap-badge-problem { border-color: var(--danger); color: var(--danger); }
+.ag-cap-body { padding: 4px 14px 14px; border-top: 1px solid var(--border); }
+.ag-cap-body > .ag-offer-group { margin-top: 12px; background: var(--surface-sunken); }
+.ag-cap-body > label.cfg-form-group { display: block; margin: 0 0 14px; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
+.ag-cap-body > label.cfg-form-group .cfg-form-input { display: block; margin-top: 8px; font-weight: 400; }
+.ag-cap-body > .cfg-form-grid { margin: 14px 0; }
+.ag-cap-body > .cfg-form-grid > label.cfg-form-group { margin-bottom: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
+.ag-cap-body > .cfg-form-grid .cfg-form-input { display: block; margin-top: 8px; font-weight: 400; }
+.ag-cap-body > .cfg-form-grid .cfg-field-hint { display: block; margin-top: 6px; font-weight: 400; }
+.ag-cap-body > button { margin-top: 4px; }
+
+/* Agent Card skills that are not capabilities yet. */
+#ag-skill-suggestions:empty { display: none; }
+#ag-skill-suggestions { margin-bottom: 12px; }
+.ag-cap-empty { margin: 0; padding: 18px; border: 1px dashed var(--border); border-radius: 8px; text-align: center; }
+.ag-suggest { padding: 12px 14px; border: 1px dashed var(--border); border-radius: 8px; }
+.ag-suggest-empty { padding: 16px; }
+.ag-suggest-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ag-suggest-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text-strong); }
+.ag-suggest-head .cfg-field-hint { display: block; margin: 2px 0 0; }
+.ag-suggest-head > button { flex: none; }
+.ag-suggest > .cfg-form-card-desc { margin: 8px 0 0; }
+.ag-suggest-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.ag-suggest-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.ag-suggest-item + .ag-suggest-item { border-top: 1px solid var(--border); }
+.ag-suggest-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-suggest-name { display: inline-flex; align-items: baseline; gap: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
+.ag-suggest-name code { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.ag-suggest-desc { font-size: 0.8125rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ag-suggest-item > button { flex: none; }
 .ag-offer-visibility {
   display: flex;
   align-items: center;

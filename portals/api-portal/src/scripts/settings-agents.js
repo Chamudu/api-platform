@@ -547,15 +547,10 @@
     skills.forEach(function (skill) {
       var li = document.createElement('li');
       li.className = 'ag-card-skill';
-      // The name on the left, and (with monetization on) "Use as capability" on the right.
-      var head = document.createElement('div');
-      head.className = 'ag-card-skill-head';
       var name = document.createElement('p');
       name.className = 'ag-card-skill-name';
       name.textContent = (skill && (skill.name || skill.id)) || 'Unnamed skill';
-      head.appendChild(name);
-      if (window.agentMeteringEditor) window.agentMeteringEditor.importButton(head, skill);
-      li.appendChild(head);
+      li.appendChild(name);
       if (skill && skill.description) {
         var desc = document.createElement('p');
         desc.className = 'ag-card-skill-desc';
@@ -743,6 +738,8 @@
     if (step === PRICING_STEP && window.agentMeteringEditor) {
       var callable = checked('ag-use-a2a') || checked('ag-use-rest');
       window.agentMeteringEditor.offeredPlans(callable ? planChips.slice() : []);
+      // The Agent Card's skills are suggested as capabilities.
+      window.agentMeteringEditor.cardSkills(cardInForce() ? cardSkills() : undefined);
     }
     show('ag-wz-prev', step > 0);
     el('ag-wz-next').textContent = step === lastStep() ? (state.editId ? 'Save changes' : 'Save agent') : 'Next';

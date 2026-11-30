@@ -1,36 +1,96 @@
-<section class="aov-section" aria-labelledby="agent-offer-title">
+{{!-- The agent page's Pricing section (agentPricingView.build), on one plan at a time. It uses the
+      publisher's words: capability, outcome and unit; one report is "one use". Each row is the full
+      price of one use that ends that way, so nothing is added up. One card holds the plan bar and the
+      capabilities, so the prices read as the chosen plan's. Every plan's prices are rendered; those
+      of the plans not chosen are hidden, and agent-pricing.js switches them. --}}
+<link rel="stylesheet" href="{{basePath}}/technical-styles/agent-pricing.css">
+<section class="aov-section agent-pricing" id="agent-pricing" aria-labelledby="agent-pricing-title" data-agent-pricing>
   <div class="aov-section-header">
-    <h2 class="aov-section-title" id="agent-offer-title">Capabilities &amp; pricing</h2>
+    <h2 class="aov-section-title" id="agent-pricing-title">Pricing</h2>
   </div>
-  <p>This agent is charged by what it does. Each time it reports a capability or an outcome for you, that report
-    uses the number of <strong>units</strong> shown below. Your subscription plan sets the price of a unit, so one
-    report costs its units times your plan’s price per unit. Units from all your reports are added up and billed with
-    your plan each period. A flat-rate or free plan includes them.</p>
-  <p><em>Capability billing is pending: these are the publisher’s proposed terms, and no units are charged yet.</em></p>
-  {{#each capabilityOffer}}
-  <details class="mc-accordion agent-skill-accordion" open>
-    <summary class="mc-accordion-head open"><strong>{{name}}</strong></summary>
-    <div class="mc-accordion-body">
-      <code>{{id}}</code>
-      {{#if description}}<p class="mc-accordion-desc">{{description}}</p>{{/if}}
-      {{#if rows.length}}
-      <div class="table-responsive"><table class="table">
-        <caption class="visually-hidden">Units and price per report for {{name}}, by plan</caption>
-        <thead><tr>
-          <th scope="col">Reported</th><th scope="col">Units</th>
-          {{#each plans}}<th scope="col">{{name}}{{#each unitLines}}<div class="mc-accordion-desc">{{this}}</div>{{/each}}</th>{{/each}}
-        </tr></thead>
-        <tbody>{{#each rows}}<tr>
-          <th scope="row">{{label}}{{#if code}} <code>{{code}}</code>{{/if}}{{#if description}}<div class="mc-accordion-desc">{{description}}</div>{{/if}}</th>
-          <td>{{units}}{{#if unitsNote}}<div class="mc-accordion-desc">{{unitsNote}}</div>{{/if}}</td>
-          {{#each charges}}<td>{{#each lines}}<div>{{this}}</div>{{/each}}</td>{{/each}}
-        </tr>{{/each}}</tbody>
-      </table></div>
-      {{#if example}}<p class="mc-accordion-desc">Example: {{example}}</p>{{/if}}
-      {{else}}
-      <p>No units have been set for this capability.</p>
-      {{/if}}
+  <p class="agent-pricing-intro">You pay each time this agent uses a capability for you. The price depends on the
+    outcome: its units times your plan’s price per unit. Uses add up over the billing period and are billed with your plan.</p>
+  <p class="agent-pricing-pending"><i class="bi bi-info-circle" aria-hidden="true"></i> Preview: these are the
+    publisher’s proposed prices. Nothing is billed for capability use yet.</p>
+
+  {{#with @root.capabilityPricing}}
+  <div class="agent-pricing-card{{#unless plans.length}} agent-pricing-card--units{{/unless}}">
+    {{#if plans.length}}
+    <div class="agent-pricing-bar">
+      <label class="agent-pricing-bar-label" for="agent-pricing-plan">Plan</label>
+      <select class="agent-pricing-select" id="agent-pricing-plan" data-plan-select>
+        {{#each plans}}
+        <option value="{{id}}"{{#if selected}} selected{{/if}}>{{name}}{{#if current}} (your plan){{/if}}</option>
+        {{/each}}
+      </select>
+      {{#each plans}}
+      <span class="agent-pricing-bar-summary" data-plan="{{id}}"{{#unless selected}} hidden{{/unless}}>{{summary}}</span>
+      {{/each}}
+      {{#each plans}}
+      <span class="agent-pricing-bar-action" data-plan="{{id}}"{{#unless selected}} hidden{{/unless}}>
+        {{#if current}}
+        <span class="agent-pricing-current"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Your plan</span>
+        {{else}}
+        <a class="dp-btn dp-btn--outline agent-pricing-subscribe" href="#subscriptionCard-{{id}}" data-plan-card="{{id}}">Subscribe to {{name}}</a>
+        {{/if}}
+      </span>
+      {{/each}}
     </div>
+    {{/if}}
+
+    {{!-- Column titles for sighted readers; each line already reads in order for screen readers. --}}
+    <div class="agent-pricing-cols" aria-hidden="true">
+      <span>Capability / outcome</span>
+      <span>Units</span>
+      {{#if plans.length}}<span>Price</span>{{/if}}
+    </div>
+
+    {{#each capabilities}}
+    {{#if rows.length}}
+    <details class="agent-pricing-cap"{{#if ../open}} open{{/if}}>
+      <summary class="agent-pricing-row agent-pricing-cap-head">
+        <span class="agent-pricing-cap-name"><i class="bi bi-chevron-right agent-pricing-chevron" aria-hidden="true"></i>{{name}}</span>
+        <span class="agent-pricing-units"></span>
+        {{#if ../plans.length}}<span class="agent-pricing-price">{{#each head}}<span data-plan="{{plan}}"{{#unless selected}} hidden{{/unless}}>{{text}}</span>{{/each}}</span>{{/if}}
+      </summary>
+      <div class="agent-pricing-cap-body">
+        {{#if description}}<p class="agent-pricing-desc">{{description}}</p>{{/if}}
+        <ul class="agent-pricing-outcomes" aria-label="Outcomes of {{name}}">
+          {{#each rows}}
+          <li class="agent-pricing-row agent-pricing-outcome">
+            <span class="agent-pricing-outcome-name">{{name}}{{#if description}}<span class="agent-pricing-outcome-desc">{{description}}</span>{{/if}}</span>
+            <span class="agent-pricing-units"><span class="visually-hidden">Units: </span>{{units}}</span>
+            {{#if ../../plans.length}}<span class="agent-pricing-price">{{#each prices}}<span data-plan="{{plan}}"{{#unless selected}} hidden{{/unless}}>{{text}}{{#if note}}<small>{{note}}</small>{{/if}}</span>{{/each}}</span>{{/if}}
+          </li>
+          {{/each}}
+        </ul>
+      </div>
+    </details>
+    {{else}}
+    <div class="agent-pricing-cap agent-pricing-cap--single">
+      <div class="agent-pricing-row agent-pricing-cap-head">
+        <span class="agent-pricing-cap-name">{{name}}</span>
+        <span class="agent-pricing-units">{{#if units}}<span class="visually-hidden">Units: </span>{{units}}{{/if}}</span>
+        {{#if ../plans.length}}<span class="agent-pricing-price">{{#each head}}<span data-plan="{{plan}}"{{#unless selected}} hidden{{/unless}}>{{text}}</span>{{/each}}</span>{{/if}}
+      </div>
+      <div class="agent-pricing-cap-body">
+        {{#if description}}<p class="agent-pricing-desc">{{description}}</p>{{/if}}
+        {{#unless units}}<p class="agent-pricing-desc">No units have been set for this capability.</p>{{/unless}}
+      </div>
+    </div>
+    {{/if}}
+    {{/each}}
+  </div>
+  {{/with}}
+
+  <details class="agent-pricing-how">
+    <summary>How pricing works</summary>
+    <ul>
+      <li>The publisher gives each capability and outcome a number of <strong>units</strong>. Your plan sets the price of a unit, so a use costs its units times your plan’s price per unit.</li>
+      <li>Each row is the full price of one use that ends with that outcome. <strong>No outcome reported</strong> is the price when the capability is used without an outcome.</li>
+      <li>On a tiered plan, the price per unit depends on how many units you use in the period, so a price is shown as a range.</li>
+      <li>Free and flat-rate plans include capability use: it adds nothing to the plan’s price.</li>
+    </ul>
   </details>
-  {{/each}}
 </section>
+<script src="{{basePath}}/technical-scripts/agent-pricing.js" defer></script>

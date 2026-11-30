@@ -268,6 +268,31 @@
   }
 
   /**
+   * What one report costs on one plan, for consumers: { kind, text, note, min, currency }.
+   *   kind 'usage': text is the amount ("0.52 USD"), or a range for a tiered price ("0.00–0.52 USD",
+   *     note "by usage tier"); min is the lowest amount, to compare reports by.
+   *   kind 'included': text "Included", note why (free plan, in the plan fee, or not priced on it).
+   *   kind 'none': units are missing; text "—".
+   */
+  function reportPrice(pricing, dims, units, unitsMeters) {
+    if (!validUnits(units)) return { kind: 'none', text: '—', note: '', min: null };
+    const found = planPrice(pricing, dims, unitsMeters);
+    if (found.kind !== 'usage') {
+      const note = { free: 'Free plan', flat: 'In the plan fee' }[found.kind] || 'Not charged on this plan';
+      return { kind: 'included', text: 'Included', note, min: null };
+    }
+    const charge = featureCharge(found.price, units);
+    if (charge.model === 'PER_UNIT') {
+      return { kind: 'usage', text: charge.amount + ' ' + found.currency, note: '', min: charge.amount, currency: found.currency };
+    }
+    const amounts = charge.tiers.map(t => t.amount ?? '0').sort((a, b) => Number(a) - Number(b));
+    const low = amounts[0] || '0';
+    const high = amounts[amounts.length - 1] || low;
+    return { kind: 'usage', text: (low === high ? low : low + '–' + high) + ' ' + found.currency, note: 'by usage tier',
+      min: low, currency: found.currency };
+  }
+
+  /**
    * The units one report of an outcome adds up: the capability's own units, charged on every report,
    * plus the outcome's (architecture §5: a single event). An outcome without valid units is returned
    * as it is, so callers show it as missing.
@@ -291,17 +316,25 @@
     });
   }
   // One usage price as its price per unit, as lines of text.
+  // A plan's amount as text with at least two decimals ("1" → "1.00", "0.015" stays), matching
+  // the computed prices.
+  function money(amount) {
+    const text = String(amount ?? '0').trim();
+    if (!/^\d+(\.\d+)?$/.test(text)) return text;
+    const [whole, frac = ''] = text.split('.');
+    return whole + '.' + frac.padEnd(2, '0');
+  }
   function unitPriceLines(price, currency) {
     if (price.pricingModel === 'PER_UNIT') {
       const per = price.unitQuantity > 1 ? count(price.unitQuantity) + ' units' : 'unit';
-      return [(price.unitAmount || '0') + ' ' + currency + ' per ' + per];
+      return [money(price.unitAmount || '0') + ' ' + currency + ' per ' + per];
     }
     const ranges = tierRanges(price.tiers || []);
     return [price.pricingModel === 'VOLUME' ? 'Volume' : 'Graduated'].concat((price.tiers || []).map((t, i) => {
       const parts = [];
       const zero = !/[1-9]/.test(String(t.unitAmount ?? ''));
-      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(t.unitAmount + ' ' + currency + ' per unit');
-      if (t.flatAmount !== null && t.flatAmount !== undefined) parts.push('+ ' + t.flatAmount + ' ' + currency + ' for the tier');
+      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(money(t.unitAmount) + ' ' + currency + ' per unit');
+      if (t.flatAmount !== null && t.flatAmount !== undefined) parts.push('+ ' + money(t.flatAmount) + ' ' + currency + ' for the tier');
       return ranges[i] + ': ' + (parts.join(' ') || 'free');
     }));
   }
@@ -314,7 +347,7 @@
   function planUnitSummary(pricing, agentId, unitsMeters) {
     if (!pricing) return ['Free plan'];
     const period = PERIODS[pricing.billingPeriod] || String(pricing.billingPeriod || 'month').toLowerCase();
-    if (pricing.pricingType === 'FLAT_RATE') return [pricing.flatAmount + ' ' + pricing.currency + ' per ' + period, 'Features included'];
+    if (pricing.pricingType === 'FLAT_RATE') return [money(pricing.flatAmount) + ' ' + pricing.currency + ' per ' + period, 'Features included'];
     const agentOnly = f => DIMENSIONS[String(f?.field || '').trim().toLowerCase()] !== 'agentId' || filterMatches(f, { agentId });
     const ids = unitsIdSet(unitsMeters);
     const prices = (pricing.prices || []).filter(p => p && ids.has(p.meterId) && (p.filters || []).every(agentOnly));
@@ -325,7 +358,7 @@
 
   const api = {
     key, read, write, validate, publicCapabilities, reportFields, toId, validUnits, MAX_UNITS,
-    UNITS_METER, unitsMeterIds, unitsMeterState, planPrice, featureCharge, chargeSummary, inlineCharge, reportUnits, planUnitSummary,
+    UNITS_METER, unitsMeterIds, unitsMeterState, planPrice, featureCharge, chargeSummary, inlineCharge, reportUnits, reportPrice, planUnitSummary,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.agentMetering = api;

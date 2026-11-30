@@ -38,6 +38,7 @@ const apiDao = require('../dao/apiDao');
 const apiFileDao = require('../dao/apiFileDao');
 const subDao = require('../dao/subscriptionDao');
 const meterDao = require('../dao/meterDao');
+const agentPricingView = require('../services/agentPricingView');
 const planPresentation = require('../services/billing/planPresentation');
 const apiMetadataService = require('../services/apiMetadataService');
 const { buildAgentViewModel, kindBadges, protocolsOf } = require('./agentViewModel');
@@ -55,58 +56,6 @@ function discoverableCapabilities(agent) {
     return config.monetization.disabled ? [] : agentMetering.publicCapabilities(agent?.annotations);
 }
 
-
-// What the agent page shows for each capability: a row per reported feature (every report, when the
-// capability has units of its own, then each outcome) with its units, and what one report costs on
-// each plan the page lists; each plan's column heading gives its price per unit. Prices come from the
-// plans (agentMetering.chargeSummary, planUnitSummary). `example` walks through one report on one plan.
-function capabilityOffer(agent, plans, agentId, unitsMeters) {
-    const columns = plans.map((plan) => ({
-        name: plan.displayName || plan.id,
-        pricing: plan.pricing || null,
-        unitLines: agentMetering.planUnitSummary(plan.pricing || null, agentId, unitsMeters),
-    }));
-    const units = (n) => (agentMetering.validUnits(n) ? n.toLocaleString('en-US') : '—');
-    return discoverableCapabilities(agent).map((cap) => {
-        const rows = [];
-        const own = agentMetering.validUnits(cap.units);
-        if (cap.units !== undefined) {
-            rows.push({ label: 'Every report', what: `${cap.name} report`, units: cap.units, dims: { agentId, capabilityId: cap.id },
-                description: cap.outcomes.length ? 'Charged alone when no outcome is reported; otherwise added to the outcome below.' : '' });
-        }
-        // One report of an outcome is one event: the outcome's units plus the capability's own.
-        cap.outcomes.forEach((o) => rows.push({ label: o.name, what: `“${o.name}” outcome`, code: o.id, description: o.description,
-            units: agentMetering.reportUnits(cap, o),
-            unitsNote: own && agentMetering.validUnits(o.units) ? `${units(o.units)} + ${units(cap.units)} per report` : '',
-            dims: { agentId, capabilityId: cap.id, outcomeId: o.id } }));
-        return {
-            ...cap,
-            plans: columns.map(({ name, unitLines }) => ({ name, unitLines })),
-            rows: rows.map((row) => ({
-                label: row.label, code: row.code, description: row.description, units: units(row.units), unitsNote: row.unitsNote || '',
-                charges: columns.map((c) => ({ lines: agentMetering.chargeSummary(c.pricing, row.dims, row.units, unitsMeters) })),
-            })),
-            example: priceExample(rows, columns, unitsMeters),
-        };
-    });
-}
-
-// One feature with units on the first plan that charges it per unit, outcomes first: "One “Resolved”
-// outcome on Pro uses 50 units at 0.01 USD per unit: 0.50 USD."
-function priceExample(rows, columns, unitsMeters) {
-    const ordered = [...rows.filter((r) => r.code), ...rows.filter((r) => !r.code)];
-    for (const column of columns) {
-        for (const row of ordered) {
-            const found = agentMetering.planPrice(column.pricing, row.dims, unitsMeters);
-            if (found.kind !== 'usage' || found.price.pricingModel !== 'PER_UNIT' || !agentMetering.validUnits(row.units)) continue;
-            const charge = agentMetering.featureCharge(found.price, row.units);
-            const per = found.price.unitQuantity > 1 ? `${found.price.unitQuantity.toLocaleString('en-US')} units` : 'unit';
-            return `One ${row.what} on ${column.name} uses ${row.units.toLocaleString('en-US')} units at `
-                + `${found.price.unitAmount} ${found.currency} per ${per}: ${charge.amount} ${found.currency}.`;
-        }
-    }
-    return null;
-}
 
 const AGENT = constants.API_TYPE.AGENT;
 // Listing quick filters: an interface type, or "Run it yourself" (LOCAL).
@@ -496,11 +445,16 @@ const loadAgent = async (req, res, next) => {
             }
         }
 
+        const pricing = agentPricingView.build(discoverableCapabilities(metadata.agent), subscriptionPlans, apiHandle, unitsMeters, subscriptions);
+        // Each plan card says what a report costs on it, and links to the Pricing section.
+        subscriptionPlans.forEach((plan) => { if (pricing.cardLines[plan.id]) plan.reportPrice = pricing.cardLines[plan.id]; });
         const templateContent = {
             isAuthenticated: req.isAuthenticated(),
             apiMetadata: metadata,
             agentView: viewModel,
-            capabilityOffer: capabilityOffer(metadata.agent, subscriptionPlans, apiHandle, unitsMeters),
+            // The Pricing section: capabilities, and the plans' prices for them (one plan at a time).
+            capabilityOffer: pricing.capabilities,
+            capabilityPricing: pricing,
             subscriptionPlans,
             subscriptions,
             hasPaidPlans: subscriptionPlans.some((plan) => plan.paid),

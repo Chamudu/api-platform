@@ -118,7 +118,7 @@ test('chargeSummary: the text the editor and the agent page show', () => {
 test('planUnitSummary: a plan\'s price per unit for this agent, as its column heading shows it', () => {
     assert.deepEqual(m.planUnitSummary(null, 'support'), ['Free plan']);
     assert.deepEqual(m.planUnitSummary({ pricingType: 'FLAT_RATE', currency: 'USD', billingPeriod: 'YEAR', flatAmount: '100' }, 'support'),
-        ['100 USD per year', 'Features included']);
+        ['100.00 USD per year', 'Features included']);
     assert.deepEqual(m.planUnitSummary(usage([perUnit('0.01')]), 'support'), ['0.01 USD per unit', 'Billed every month']);
     assert.deepEqual(m.planUnitSummary(usage([perUnit('0.50', { unitQuantity: 1000 })]), 'support'), ['0.50 USD per 1,000 units', 'Billed every month']);
     const graduated = { meterId: 'agent-units', filters: [], pricingModel: 'GRADUATED', tiers: [

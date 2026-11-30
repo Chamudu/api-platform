@@ -42,6 +42,8 @@
       {{/unless}}
     </div>
     {{> plan-price}}
+    {{!-- Agent pages only: what one report costs on the plan, linking to the Pricing section. --}}
+    {{#if reportPrice}}<a class="aov-plan-report-price" href="#agent-pricing" data-plan-prices="{{id}}">{{reportPrice}} · See prices</a>{{/if}}
     <div class="aov-plan-limit">
       {{#if limits.length}}{{#with (lookup limits 0)}}
       <span class="aov-plan-count">{{#if (eq limitCount -1)}}∞{{else}}{{limitCount}}{{/if}}</span>

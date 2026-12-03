@@ -27,19 +27,17 @@
   if (!root || !window.agentMetering) return;
   const container = root.querySelector('#ag-capabilities');
   const status = root.querySelector('#ag-offer-status');
-  const publish = root.querySelector('#ag-show-offer');
   const add = root.querySelector('#ag-add-capability');
   const meterLine = root.querySelector('#ag-units-meter');
   const chargesBox = root.querySelector('#ag-plan-charges');
-  // Agent Card skills not priced yet; created after the capabilities when a cached page lacks it.
-  const publishState = root.querySelector('#ag-show-offer-state');
   // Above the capabilities: the step's summary, the plan to preview prices on, expand/collapse all.
   const toolbar = node('div', 'ag-cap-toolbar');
   container.before(toolbar);
+  // The agent's skills not priced yet, above everything else; created when a cached page lacks it.
   const suggestBox = root.querySelector('#ag-skill-suggestions') || (() => {
     const box = document.createElement('div');
     box.id = 'ag-skill-suggestions';
-    container.after(box);
+    toolbar.before(box);
     return box;
   })();
   const { read, write, validate, toId, validUnits, UNITS_METER, unitsMeterIds, unitsMeterState, chargeSummary, inlineCharge, reportUnits, planUnitSummary } = window.agentMetering;
@@ -110,7 +108,7 @@
       update();
     }
     input.inputMode = 'numeric';
-    input.placeholder = optional ? 'None' : 'Units';
+    input.placeholder = optional ? 'Optional' : 'Units';
     input.value = item.units ?? '';
     const sync = () => input.setAttribute('aria-invalid', String(item.units !== undefined && !validUnits(item.units)));
     input.addEventListener('input', () => {
@@ -145,19 +143,14 @@
     if (!meterLine) return;
     meterLine.replaceChildren();
     const state = unitsMeterState(meters);
-    if (state === 'ready') {
-      const names = meters.filter(m => m.type === UNITS_METER.type).map(m => '“' + (m.displayName || m.id) + '”');
-      meterLine.append(node('span', '', 'Units are counted on the ' + names.join(', ') + (names.length > 1 ? ' meters' : ' meter') + '. '
-        + 'Price ' + (names.length > 1 ? 'one' : 'it') + ' in a usage plan (Settings → Subscription Plans) to charge for this agent’s capabilities and outcomes.'));
-      return;
-    }
+    // Only a missing or blocked meter needs saying.
+    if (state === 'ready') return;
     if (state === 'conflict') {
-      meterLine.append(node('span', 'ag-units-meter-problem', 'This organization has no Units meter, and the ID “' + UNITS_METER.id
-        + '” is taken by another meter. Create a meter of type Units in Settings → Meters.'));
+      meterLine.append(node('span', 'ag-units-meter-problem', 'No Units meter: the ID “' + UNITS_METER.id
+        + '” is taken. Create a Units meter in Settings → Meters.'));
       return;
     }
-    meterLine.append(node('span', '', 'Plans price agent units on an “' + UNITS_METER.displayName
-      + '” meter, which this organization doesn’t have yet. '));
+    meterLine.append(node('span', '', 'No “' + UNITS_METER.displayName + '” meter yet. '));
     const create = action(meterLine, 'Create the meter', async () => {
       create.disabled = true;
       create.textContent = 'Creating…';
@@ -197,12 +190,11 @@
     chargesBox.append(node('h4', 'ag-charges-title', 'How plans charge this agent'));
     if (!plans.length) {
       chargesBox.append(node('p', 'cfg-form-card-desc',
-        'Add subscription plans in Details → Subscription plans (needs an A2A or REST interface) to see what each report costs.'));
+        'Add subscription plans in Details to see prices.'));
       return;
     }
     const hint = node('p', 'cfg-field-hint ag-charges-hint',
-      'The price of one report: its units times the plan’s price per unit. A report of an outcome also adds its capability’s units per report. '
-      + 'Plans are set up in Settings → Subscription Plans.');
+      'Price per report on each plan.');
     hint.id = 'ag-charges-hint';
     chargesBox.append(hint);
     const agentId = document.getElementById('ag-handle')?.value.trim() || '';
@@ -210,7 +202,7 @@
     // A group per capability: its own row (units per report, if any), then its outcomes, which fold.
     const groups = offer.capabilities.filter(cap => cap.units !== undefined || cap.outcomes.length);
     if (!groups.length) {
-      chargesBox.append(node('p', 'cfg-form-card-desc', 'Give a capability or an outcome units to see its price.'));
+      chargesBox.append(node('p', 'cfg-form-card-desc', 'Add units to see prices.'));
       return;
     }
     const wrap = node('div', 'ag-price-grid-wrap');
@@ -270,7 +262,7 @@
       if (folded) th.append(node('span', 'ag-charge-count', cap.outcomes.length === 1 ? '1 outcome' : cap.outcomes.length + ' outcomes'));
       if (cap.units !== undefined) {
         th.append(node('small', 'ag-charge-sub', cap.outcomes.length
-          ? 'Every report: alone without an outcome, otherwise added to its outcome'
+          ? 'Every report, added to its outcome'
           : 'Every report'));
       }
       capRow.append(th);
@@ -305,9 +297,7 @@
   function renderFilterValues(agentId) {
     const box = node('details', 'ag-filter-values');
     box.append(node('summary', '', 'Price this agent differently in a plan'));
-    box.append(node('p', 'cfg-field-hint', 'A plan price on the “' + UNITS_METER.displayName + '” meter needs no filters: it then prices every agent’s units the same. '
-      + 'To charge a different price per unit for this agent, a capability or an outcome, add a separate price with one of these filters. '
-      + 'Prices in one plan can’t overlap, so the general price then needs the opposite filter (for example Capability ID does not equal …).'));
+    box.append(node('p', 'cfg-field-hint', 'Add a plan price with one of these filters. Prices in a plan can’t overlap.'));
     const list = node('dl', 'ag-filter-list');
     const entry = (fieldName, values) => {
       list.append(node('dt', '', fieldName));
@@ -337,16 +327,9 @@
     head.replaceChildren();
     const title = node('span', 'ag-cap-title');
     title.append(node('strong', '', cap.name || 'Unnamed capability'));
-    if (cap.id) title.append(node('code', '', cap.id));
     head.append(title);
-    const meta = node('span', 'ag-cap-meta');
-    const parts = [];
-    if (validUnits(cap.units)) parts.push(count(cap.units) + (cap.units === 1 ? ' unit' : ' units') + ' per report');
-    parts.push(cap.outcomes.length === 1 ? '1 outcome' : cap.outcomes.length + ' outcomes');
-    meta.textContent = parts.join(' · ');
-    head.append(meta);
     if (skillsState === 'ready' && skills.length && cap.id && !skillIds().has(cap.id)) {
-      head.append(node('span', 'ag-cap-badge', 'Not an Agent Card skill'));
+      head.append(node('span', 'ag-cap-badge', 'Not a listed skill'));
     }
     if (capProblem(cap)) head.append(node('span', 'ag-cap-badge ag-cap-badge-problem', 'Needs attention'));
     renderOverview();
@@ -375,13 +358,6 @@
     renderOverview();
     const tools = node('div', 'ag-cap-tools');
     toolbar.append(tools);
-    if (offer.capabilities.some(c => savedIds.has(c) || c.outcomes.some(o => savedIds.has(o)))) {
-      const note = node('p', 'ag-id-note');
-      const icon = node('i', 'bi bi-lock-fill');
-      icon.setAttribute('aria-hidden', 'true');
-      note.append(icon, ' IDs are locked once saved, because reports and plan filters use them.');
-      toolbar.append(note);
-    }
     // One plan at a time keeps the price lines short when the agent offers several plans.
     if (plans.length > 1) {
       const wrap = node('label', 'ag-preview-plan', 'Prices on');
@@ -409,10 +385,8 @@
   // An ID is shown as text under its name: it follows the name until edited, and once saved it is
   // locked, because reports and plan price filters use it. "Edit" swaps the text for an input.
   const editingId = new WeakSet();
-  const LOCKED_HINT = 'Locked: reports and plan filters use this ID, so it can’t change after saving.';
-  const ID_HINT = 'Reports send this ID, and it can’t change after saving. Name what the capability does (convert-document) '
-    + 'or what happened (converted, failed), never a price, unit or plan (per-pdf). '
-    + 'Up to 128 lowercase letters, digits, dots, hyphens or underscores.';
+  const LOCKED_HINT = 'Locked: reports and plan filters use this ID.';
+  const ID_HINT = 'Sent in reports. Can’t change after saving.';
   function idControl(cell, item, { label, inputId, onChange, refresh }) {
     const box = node('div', 'ag-id');
     cell.append(box);
@@ -465,27 +439,10 @@
   }
 
   function renderOutcomes(box, cap, ci, refresh) {
-    const section = group(box, 'Reported outcomes');
+    const section = group(box, 'Outcomes');
     if (!cap.outcomes.length) {
-      // A starting point: the two outcomes most capabilities report, or a charge on every report.
       const start = node('div', 'ag-outcome-start');
-      start.append(node('p', 'cfg-form-card-desc', validUnits(cap.units)
-        ? 'No outcomes: every report of this capability is charged its units per report.'
-        : 'No outcomes yet. Charge by what happened (outcomes), or by every report of this capability.'));
-      const buttons = node('div', 'ag-outcome-start-actions');
-      start.append(buttons);
-      action(buttons, 'Add Success and Failure', () => {
-        ['Success', 'Failure'].forEach(label => {
-          const outcome = { name: label, id: label.toLowerCase(), description: '' };
-          autoIds.add(outcome);
-          cap.outcomes.push(outcome);
-        });
-        render();
-        container.querySelector('#ag-outcome-units-' + ci + '-0')?.focus();
-      });
-      if (!validUnits(cap.units)) {
-        action(buttons, 'Charge every report instead', () => container.querySelector('#ag-cap-units-' + ci)?.focus());
-      }
+      start.append(node('p', 'cfg-form-card-desc', validUnits(cap.units) ? 'Charged per report.' : 'Optional.'));
       section.append(start);
     }
     cap.outcomes.forEach((outcome, oi) => {
@@ -510,7 +467,7 @@
         totalNote: () => (validUnits(cap.units) ? 'with the capability’s ' + count(cap.units) + ' per report: '
           + count(reportUnits(cap, outcome)) + ' units' : '') }, refresh);
       units.id = 'ag-outcome-units-' + ci + '-' + oi;
-      field(line, 'Description (optional)', outcome, 'description').placeholder = 'Shown to consumers, e.g. One document converted to PDF';
+      field(line, 'Description', outcome, 'description').placeholder = 'Optional';
       action(line, 'Remove', () => {
         cap.outcomes.splice(cap.outcomes.indexOf(outcome), 1);
         render();
@@ -555,11 +512,6 @@
     const every = unitsField(grid, 'Units per report', cap, { optional: true,
       dims: () => ({ agentId: agentHandle(), capabilityId: cap.id }) }, refresh);
     every.id = 'ag-cap-units-' + ci;
-    const hint = node('small', 'cfg-field-hint', 'Optional: charged for every report of this capability, on top of its outcome’s units.');
-    hint.id = 'ag-cap-units-hint-' + ci;
-    every.setAttribute('aria-describedby', hint.id + ' ' + every.priceLine.id);
-    every.parentNode.append(hint);
-    field(box, 'Description (optional)', cap, 'description').placeholder = 'Shown to consumers on the agent page';
     renderOutcomes(box, cap, ci, refresh);
     action(box, 'Remove capability', () => {
       const at = offer.capabilities.indexOf(cap);
@@ -572,14 +524,15 @@
     list.append(item);
   }
 
-  // ── Agent Card skills, offered as capabilities ─────────────────────────
-  // 'none' (no Agent Card), 'loading', 'ready', 'unread' (the stored card could not be fetched) or
+  // ── The agent's skills (Skills step), offered as capabilities ──────────
+  // From the Agent Card with A2A, otherwise the skills typed in the Skills step.
+  // 'none' (no skills), 'loading', 'ready', 'unread' (the stored card could not be fetched) or
   // 'invalid' (the chosen card is not JSON). Skills are suggestions: nothing is priced until added.
   let skills = [];
   let skillsState = 'none';
   let skillsRun = 0;
 
-  // An Agent Card skill's ID may be any string ("extractInvoice"); a capability ID is a plain slug.
+  // A skill's ID may be any string ("extractInvoice"); a capability ID is a plain slug.
   const skillCapabilityId = skill => toId(skill.id) || toId(skill.name);
   const skillIds = () => new Set(skills.map(skillCapabilityId));
   const unpricedSkills = () => {
@@ -600,34 +553,31 @@
     const empty = !offer.capabilities.length;
     const message = {
       loading: 'Reading the Agent Card’s skills…',
-      unread: 'The stored Agent Card could not be read, so its skills can’t be suggested. Reload the page to try again.',
-      invalid: 'The chosen Agent Card is not valid JSON, so its skills can’t be suggested.',
+      unread: 'Couldn’t read the Agent Card. Reload to try again.',
+      invalid: 'The Agent Card isn’t valid JSON.',
     }[skillsState];
     const open = skillsState === 'ready' ? unpricedSkills() : [];
     if (!message && !open.length) {
       if (empty) {
         suggestBox.append(node('p', 'cfg-form-card-desc ag-cap-empty',
-          skillsState === 'ready' ? 'No priced capabilities yet. Add the capabilities this agent reports.'
-            : 'No priced capabilities yet. Add the capabilities this agent reports. With an A2A interface, the Agent Card’s skills are suggested here.'));
+          'No capabilities yet.'));
       }
       return;
     }
+    // The title and "Add all" sit above the box; the box holds only the skills.
+    const head = node('div', 'ag-suggest-head');
+    suggestBox.append(head);
     const box = node('div', 'ag-suggest' + (empty ? ' ag-suggest-empty' : ''));
     suggestBox.append(box);
-    const head = node('div', 'ag-suggest-head');
-    box.append(head);
     const title = node('div');
-    title.append(node('h4', 'ag-suggest-title', empty ? 'Start from the Agent Card' : 'From the Agent Card, not priced yet'));
-    title.append(node('p', 'cfg-field-hint', empty
-      ? 'No priced capabilities yet. Each skill the Agent Card lists can become a capability; you then give it units.'
-      : 'Skills the Agent Card lists that have no capability here.'));
+    title.append(node('h4', 'ag-suggest-title', empty ? 'Start creating capabilities from the agent’s skills' : 'Derived capabilities from the agent’s skills'));
     head.append(title);
     if (message) {
       box.append(node('p', 'cfg-form-card-desc', message));
       return;
     }
     if (open.length > 1) {
-      action(head, 'Add all (' + open.length + ')', () => {
+      action(head, 'Add all to pricing (' + open.length + ')', () => {
         const before = offer.capabilities.length;
         open.forEach(skill => offer.capabilities.push(skillCapability(skill)));
         render();
@@ -639,12 +589,9 @@
     open.forEach(skill => {
       const li = node('li', 'ag-suggest-item');
       const text = node('div', 'ag-suggest-text');
-      const name = node('span', 'ag-suggest-name', skill.name || skill.id);
-      name.append(node('code', '', skillCapabilityId(skill)));
-      text.append(name);
-      if (skill.description) text.append(node('span', 'ag-suggest-desc', skill.description));
+      text.append(node('span', 'ag-suggest-name', skill.name || skill.id));
       li.append(text);
-      action(li, 'Add', () => addCapability(skill)).setAttribute('aria-label', 'Add ' + (skill.name || skill.id) + ' as a capability');
+      action(li, 'Add to pricing', () => addCapability(skill)).setAttribute('aria-label', 'Add ' + (skill.name || skill.id) + ' as a capability');
       list.append(li);
     });
   }
@@ -664,7 +611,7 @@
 
   function skillCapability(skill) {
     const cap = { id: skillCapabilityId(skill), name: String(skill.name || skill.id || ''),
-      description: typeof skill.description === 'string' ? skill.description : '', outcomes: [] };
+      description: '', outcomes: [] };
     isOpen.add(cap);
     return cap;
   }
@@ -682,17 +629,6 @@
     return true;
   }
   add.addEventListener('click', () => addCapability());
-  // What the switch means for consumers, and that billing does not depend on it.
-  function renderPublishState() {
-    if (!publishState) return;
-    publishState.textContent = !offer ? ''
-      : publish.checked ? 'Shown: consumers see these capabilities, their units and plan prices on the agent page.'
-        : 'Hidden: consumers don’t see capability pricing on the agent page. Reports are still metered and billed by the plans.';
-  }
-  publish.addEventListener('change', () => {
-    if (offer) offer.discoverable = publish.checked;
-    renderPublishState();
-  });
 
   window.agentMeteringEditor = {
     reset(agent, availablePlans) {
@@ -708,10 +644,10 @@
         savedIds.add(cap);
         cap.outcomes.forEach(outcome => savedIds.add(outcome));
       }
-      add.disabled = publish.disabled = !offer;
-      publish.checked = Boolean(offer?.discoverable);
+      // Capability pricing is always shown on the agent page.
+      if (offer) offer.discoverable = true;
+      add.disabled = !offer;
       previewPlan = null;
-      renderPublishState();
       status.textContent = offer ? '' : 'Stored metering terms could not be read. Other agent details can still be edited.';
       renderMeter();
       render();
@@ -725,10 +661,10 @@
       renderToolbar();
       renderCharges();
     },
-    // The Agent Card's skills, suggested as capabilities; called on entering the Pricing step with
-    // the skills (or a promise of them): an array, null (the card is not JSON), 'unread' (the stored
-    // card could not be fetched), or undefined when the agent has no Agent Card.
-    cardSkills(source) {
+    // The agent's skills, suggested as capabilities; called on entering the Pricing step with the
+    // skills the Skills step shows (or a promise of the Agent Card's): an array, null (the card is
+    // not JSON), 'unread' (the stored card could not be fetched), or undefined when there are none.
+    agentSkills(source) {
       const run = ++skillsRun;
       const settle = value => {
         if (run !== skillsRun) return;

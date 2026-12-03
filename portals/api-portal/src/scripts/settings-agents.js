@@ -738,8 +738,10 @@
     if (step === PRICING_STEP && window.agentMeteringEditor) {
       var callable = checked('ag-use-a2a') || checked('ag-use-rest');
       window.agentMeteringEditor.offeredPlans(callable ? planChips.slice() : []);
-      // The Agent Card's skills are suggested as capabilities.
-      window.agentMeteringEditor.cardSkills(cardInForce() ? cardSkills() : undefined);
+      // The skills the Skills step shows are suggested as capabilities: the Agent Card's with A2A,
+      // otherwise the ones typed in there (REST agents).
+      window.agentMeteringEditor.agentSkills(cardInForce() ? cardSkills()
+        : checked('ag-use-a2a') ? undefined : readSkills());
     }
     show('ag-wz-prev', step > 0);
     el('ag-wz-next').textContent = step === lastStep() ? (state.editId ? 'Save changes' : 'Save agent') : 'Next';

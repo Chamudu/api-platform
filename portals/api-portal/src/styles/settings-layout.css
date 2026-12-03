@@ -3255,8 +3255,6 @@ td.ag-kinds { white-space: nowrap; }
 .ag-cap[open] > .ag-cap-head::before { transform: rotate(90deg); }
 .ag-cap-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 8px; }
 .ag-cap-title { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--text-strong); }
-.ag-cap-title code { font-size: 0.75rem; color: var(--text-muted); }
-.ag-cap-meta { color: var(--text-muted); margin-left: auto; }
 .ag-cap-badge {
   padding: 1px 8px;
   border: 1px solid var(--border);
@@ -3271,7 +3269,8 @@ td.ag-kinds { white-space: nowrap; }
 .ag-cap-body > label.cfg-form-group { display: block; margin: 0 0 14px; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
 .ag-cap-body > label.cfg-form-group .cfg-form-input { display: block; margin-top: 8px; font-weight: 400; }
 .ag-cap-body > .cfg-form-grid { margin: 14px 0; }
-.ag-cap-body > .cfg-form-grid > label.cfg-form-group { margin-bottom: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
+.ag-cap-body > .cfg-form-grid > label.cfg-form-group,
+.ag-cap-body > .cfg-form-grid > .ag-name-cell > label.cfg-form-group { margin-bottom: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
 .ag-cap-body > .cfg-form-grid .cfg-form-input { display: block; margin-top: 8px; font-weight: 400; }
 .ag-cap-body > .cfg-form-grid .cfg-field-hint { display: block; margin-top: 6px; font-weight: 400; }
 .ag-cap-body > button { margin-top: 4px; }
@@ -3282,25 +3281,18 @@ td.ag-kinds { white-space: nowrap; }
 .ag-cap-empty { margin: 0; padding: 18px; border: 1px dashed var(--border); border-radius: 8px; text-align: center; }
 .ag-suggest { padding: 12px 14px; border: 1px dashed var(--border); border-radius: 8px; }
 .ag-suggest-empty { padding: 16px; }
-.ag-suggest-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ag-suggest-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
 .ag-suggest-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text-strong); }
 .ag-suggest-head .cfg-field-hint { display: block; margin: 2px 0 0; }
 .ag-suggest-head > button { flex: none; }
-.ag-suggest > .cfg-form-card-desc { margin: 8px 0 0; }
-.ag-suggest-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.ag-suggest > .cfg-form-card-desc { margin: 0; }
+.ag-suggest-list { list-style: none; margin: 0; padding: 0; }
 .ag-suggest-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .ag-suggest-item + .ag-suggest-item { border-top: 1px solid var(--border); }
 .ag-suggest-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ag-suggest-name { display: inline-flex; align-items: baseline; gap: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
-.ag-suggest-name code { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
-.ag-suggest-desc { font-size: 0.8125rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ag-suggest-item > button { flex: none; }
 /* Whether consumers see the pricing: first in the step, with what it means. */
-.ag-offer-switch { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sunken); }
-.ag-offer-switch .form-check-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); cursor: pointer; }
-.ag-offer-switch .form-check-input { cursor: pointer; }
-.ag-offer-switch .cfg-field-hint { display: block; margin: 4px 0 0; }
-.ag-offer-switch .cfg-field-hint:empty { display: none; }
 
 /* Above the capabilities: the summary, the plan whose prices are shown, expand/collapse all. */
 .ag-cap-toolbar:empty { display: none; }
@@ -3314,7 +3306,6 @@ td.ag-kinds { white-space: nowrap; }
 
 /* A capability with no outcomes: a starting point. */
 .ag-outcome-start > .cfg-form-card-desc { margin: 0 0 8px; }
-.ag-outcome-start-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 #ag-offer-status:empty { display: none; }
 
 /* An outcome: name, ID, units and meaning on one line, with its remove button. */
@@ -3342,8 +3333,6 @@ td.ag-kinds { white-space: nowrap; }
 .ag-id-locked { display: inline-flex; align-items: baseline; gap: 4px; }
 .ag-id-locked .bi { font-size: 0.6875rem; }
 .ag-id-locked { cursor: help; }
-.ag-id-note { flex: 1 0 100%; order: 3; margin: 0; font-size: 0.75rem; color: var(--text-muted); }
-.ag-id-note .bi { font-size: 0.6875rem; }
 .ag-id > label.cfg-form-group { flex: 1 0 100%; margin: 0; }
 /* The outcome row's inputs line up at the top, under labels of equal height. */
 .ag-outcome-row { align-items: start; }

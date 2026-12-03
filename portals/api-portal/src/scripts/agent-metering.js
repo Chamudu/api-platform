@@ -42,7 +42,7 @@
   });
   const MAX_UNITS = 1000000;
 
-  const fresh = () => ({ discoverable: false, capabilities: [] });
+  const fresh = () => ({ discoverable: true, capabilities: [] });
   const validText = (value, limit) => typeof value === 'string' && value.trim().length > 0
     && value.length <= limit && value.trim() === value;
   const validDescription = value => typeof value === 'string' && value.length <= 4096;
@@ -81,6 +81,11 @@
       if (cap.units !== undefined && !validUnits(cap.units)) {
         return cap.name + ': give every report ' + UNITS_MESSAGE + ', or leave it empty.';
       }
+      // Units per report and outcomes are each optional, but a capability with neither is never
+      // charged. Loading (`partial`) still accepts it, so a stored offer can be opened and fixed.
+      if (!partial && cap.units === undefined && !cap.outcomes.length) {
+        return cap.name + ': set units per report or add an outcome.';
+      }
       for (const outcome of cap.outcomes) {
         if (outcome.units === undefined && partial) continue;
         if (!validUnits(outcome.units)) return cap.name + ' · ' + outcome.name + ': give the outcome ' + UNITS_MESSAGE + '.';
@@ -112,9 +117,10 @@
     else delete doc.metadata.annotations;
   }
 
+  // Always shown: `discoverable` is kept in stored offers for compatibility but no longer hides them.
   function publicCapabilities(annotations) {
     const offer = read(annotations);
-    return offer && offer.discoverable ? offer.capabilities : [];
+    return offer ? offer.capabilities : [];
   }
 
   // ── The units meter ─────────────────────────────────────────────────────
@@ -238,16 +244,16 @@
   /**
    * One line for a units field: what one report costs on each plan the agent offers
    * ([{ name, pricing }]), grouped so it stays short: "= 0.50 USD on Pro · 0.00–0.50 USD on Grad, by
-   * usage tier · included on Flat and Free · not charged on Requests". '' without units or plans.
+   * usage tier · not charged on Requests". Plans that include it (flat or free) are left out.
+   * '' without units or plans, or when every plan includes it.
    */
   function inlineCharge(plans, dims, units, unitsMeters) {
     if (!validUnits(units) || !plans || !plans.length) return '';
     const priced = [];
-    const included = [];
     const notCharged = [];
     for (const plan of plans) {
       const found = planPrice(plan.pricing, dims, unitsMeters);
-      if (found.kind === 'free' || found.kind === 'flat') { included.push(plan.name); continue; }
+      if (found.kind === 'free' || found.kind === 'flat') continue;
       if (found.kind === 'none') { notCharged.push(plan.name); continue; }
       const charge = featureCharge(found.price, units);
       if (charge.model === 'PER_UNIT') {
@@ -262,9 +268,8 @@
     }
     const and = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
     const parts = priced.slice();
-    if (included.length) parts.push('included on ' + and(included));
     if (notCharged.length) parts.push('not charged on ' + and(notCharged));
-    return '= ' + parts.join(' · ');
+    return parts.length ? '= ' + parts.join(' · ') : '';
   }
 
   /**

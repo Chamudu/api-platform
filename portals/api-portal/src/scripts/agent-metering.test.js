@@ -38,6 +38,16 @@ test('validate: units are whole numbers from 1 to 1,000,000; a capability\'s own
     assert.equal(m.validate(offer([cap({ outcomes: [outcome({ units: undefined })] })]), { partial: true }), '');
 });
 
+test('validate: a capability needs units per report or an outcome, but loading still accepts one with neither', () => {
+    assert.equal(m.validate(offer([cap({ units: 3, outcomes: [] })])), '');
+    assert.equal(m.validate(offer([cap()])), '');
+    assert.equal(m.validate(offer([cap({ outcomes: [] })])), 'Refund: set units per report or add an outcome.');
+    assert.equal(m.validate(offer([cap({ outcomes: [] })]), { partial: true }), '');
+    const stored = m.read(annotations(offer([cap({ outcomes: [] })])));
+    assert.equal(stored.capabilities.length, 1);
+    assert.throws(() => m.write({ metadata: {} }, stored), /set units per report or add an outcome/);
+});
+
 test('read: drops money prices saved before units; write refuses an incomplete rate card', () => {
     const old = offer([cap({ rates: [{ plan: 'gold', amount: '0.25' }], outcomes: [outcome({ units: undefined })] })]);
     const read = m.read(annotations(old));
@@ -197,9 +207,9 @@ test('inlineCharge: one short line of what a report costs on each offered plan',
         { name: 'Requests', pricing: usage([{ ...perUnit('1'), meterId: 'requests' }]) },
     ];
     assert.equal(m.inlineCharge(plans, dims, 50),
-        '= 0.50 USD on Pro · 0.00–0.50 USD on Grad, by usage tier · included on Flat and Free · not charged on Requests');
+        '= 0.50 USD on Pro · 0.00–0.50 USD on Grad, by usage tier · not charged on Requests');
     assert.equal(m.inlineCharge([plans[0]], dims, 1), '= 0.01 USD on Pro');
-    assert.equal(m.inlineCharge(plans.slice(2, 4), dims, 5), '= included on Flat and Free');
+    assert.equal(m.inlineCharge(plans.slice(2, 4), dims, 5), '');
     assert.equal(m.inlineCharge(plans, dims, undefined), '');
     assert.equal(m.inlineCharge(plans, dims, '2.5'), '');
     assert.equal(m.inlineCharge([], dims, 5), '');

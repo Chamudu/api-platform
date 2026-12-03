@@ -54,7 +54,6 @@
         {{#if ../plans.length}}<span class="agent-pricing-price">{{#each head}}<span data-plan="{{plan}}"{{#unless selected}} hidden{{/unless}}>{{text}}</span>{{/each}}</span>{{/if}}
       </summary>
       <div class="agent-pricing-cap-body">
-        {{#if description}}<p class="agent-pricing-desc">{{description}}</p>{{/if}}
         <ul class="agent-pricing-outcomes" aria-label="Outcomes of {{name}}">
           {{#each rows}}
           <li class="agent-pricing-row agent-pricing-outcome">
@@ -73,10 +72,11 @@
         <span class="agent-pricing-units">{{#if units}}<span class="visually-hidden">Units: </span>{{units}}{{/if}}</span>
         {{#if ../plans.length}}<span class="agent-pricing-price">{{#each head}}<span data-plan="{{plan}}"{{#unless selected}} hidden{{/unless}}>{{text}}</span>{{/each}}</span>{{/if}}
       </div>
+      {{#unless units}}
       <div class="agent-pricing-cap-body">
-        {{#if description}}<p class="agent-pricing-desc">{{description}}</p>{{/if}}
-        {{#unless units}}<p class="agent-pricing-desc">No units have been set for this capability.</p>{{/unless}}
+        <p class="agent-pricing-desc">No units have been set for this capability.</p>
       </div>
+      {{/unless}}
     </div>
     {{/if}}
     {{/each}}

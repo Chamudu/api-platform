@@ -23,7 +23,7 @@ const agentMetering = require('../scripts/agent-metering');
 // the same words as the publisher's editor: capability, outcome and unit; one report is "one use".
 //   plans: [{ id, name, summary, current, selected }]: it opens on the caller's own plan, else the
 //     first plan that prices agent units, else the first plan.
-//   capabilities: [{ id, name, description, units, head, rows }]
+//   capabilities: [{ id, name, units, head, rows }]
 //     rows: each the full price of one use that ends that way, [{ name, description, units, prices }]:
 //       "No outcome reported" (the capability's own units, when it has some) and then each outcome,
 //       whose units are its own plus the capability's (reportUnits). No rows when the capability has
@@ -78,7 +78,6 @@ function build(caps, plans, agentId, unitsMeters, subscriptions) {
         return {
             id: cap.id,
             name: cap.name,
-            description: cap.description,
             units: single ? count(cap.units) : '',
             head,
             rows: single ? [] : rows.map(({ raw, ...row }) => ({ ...row, prices: shown(raw) })),

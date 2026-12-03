@@ -93,7 +93,9 @@ test('the Pricing partial shows the chosen plan in the plan bar and hides the ot
     assert.match(html, /<span class="visually-hidden">Units: <\/span>52<\/span>/);
     assert.match(html, /<span data-plan="pro" hidden>0\.52 USD<\/span>/);
     assert.match(html, /<span data-plan="pro" hidden>from 0\.02 USD<\/span>/);
-    assert.match(html, /<div class="agent-pricing-cap agent-pricing-cap--single">[\s\S]*?Match[\s\S]*?Units: <\/span>4[\s\S]*?Matches orders/);
+    assert.match(html, /<div class="agent-pricing-cap agent-pricing-cap--single">[\s\S]*?Match[\s\S]*?Units: <\/span>4/);
+    // A capability's description is not shown: its name says what it is.
+    assert.doesNotMatch(html, /Matches orders|Converts files/);
     assert.doesNotMatch(html, /\b(task|report(?!ed)|result|charged)s?\b/i); // the publisher's words only
     assert.doesNotMatch(html, /agent-pricing-code/); // no IDs for consumers
     assert.match(html, /href="\/p\/technical-styles\/agent-pricing\.css"/);

@@ -26,14 +26,14 @@ const { reportFields, UNITS_METER } = require('../scripts/agent-metering');
 const METER_TYPE_LABELS = {
     REQUEST_COUNT: 'Requests',
     TOKENS: 'Tokens',
-    UNITS: 'Units',
+    UNITS: 'Capability units',
 };
 
 // The unit one charge bills per, for "$0.01 per request".
 const METER_TYPE_UNITS = {
     REQUEST_COUNT: 'request',
     TOKENS: 'token',
-    UNITS: 'unit',
+    UNITS: 'capability unit',
 };
 
 const OPERATOR_LABELS = {

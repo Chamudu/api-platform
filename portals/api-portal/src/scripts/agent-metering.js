@@ -34,8 +34,8 @@
   const UNITS_KEY = 'metadata.agentMetering.units';
   const UNITS_METER = Object.freeze({
     id: 'agent-units',
-    displayName: 'Agent units',
-    description: 'Units agents report for the capabilities and outcomes they run. Plans price these units.',
+    displayName: 'Capability units',
+    description: 'Capability units (CU) agents report for the capabilities and outcomes they run. Plans price these units.',
     type: 'UNITS',
     typeKey: UNITS_KEY,
     filterFields: reportFields.map(f => ({ field: f.field, eventKey: f.eventKey })),
@@ -51,7 +51,7 @@
   const toId = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 128).replace(/-+$/, '');
   const validUnits = value => Number.isSafeInteger(value) && value >= 1 && value <= MAX_UNITS;
-  const UNITS_MESSAGE = 'a whole number of units from 1 to ' + MAX_UNITS.toLocaleString('en-US');
+  const UNITS_MESSAGE = 'a whole number of CU from 1 to ' + MAX_UNITS.toLocaleString('en-US');
 
   function checkEntries(entries, kind, limit) {
     if (!Array.isArray(entries) || entries.length > limit) return 'Use up to ' + limit + ' ' + kind + ' entries.';
@@ -79,12 +79,12 @@
       const outcomeProblem = checkEntries(cap.outcomes, 'outcome', 100);
       if (outcomeProblem) return cap.name + ': ' + outcomeProblem;
       if (cap.units !== undefined && !validUnits(cap.units)) {
-        return cap.name + ': give every report ' + UNITS_MESSAGE + ', or leave it empty.';
+        return cap.name + ': give the base ' + UNITS_MESSAGE + ', or leave it empty.';
       }
       // Units per report and outcomes are each optional, but a capability with neither is never
       // charged. Loading (`partial`) still accepts it, so a stored offer can be opened and fixed.
       if (!partial && cap.units === undefined && !cap.outcomes.length) {
-        return cap.name + ': set units per report or add an outcome.';
+        return cap.name + ': set base CU or add an outcome.';
       }
       for (const outcome of cap.outcomes) {
         if (outcome.units === undefined && partial) continue;
@@ -309,13 +309,13 @@
   }
 
   const PERIODS = { MONTH: 'month', YEAR: 'year' };
-  // A tier's range in units: "up to 1,000 units", "1,001–5,000 units", "above 5,000 units".
+  // A tier's range in CU: "up to 1,000 CU", "1,001–5,000 CU", "above 5,000 CU".
   function tierRanges(tiers) {
     let from = 0;
     return tiers.map(tier => {
       const upTo = tier.upTo ?? null;
-      const range = upTo === null ? (from ? 'above ' + count(from) + ' units' : 'all units')
-        : (from ? count(from + 1) + '–' : 'up to ') + count(upTo) + ' units';
+      const range = upTo === null ? (from ? 'above ' + count(from) + ' CU' : 'all CU')
+        : (from ? count(from + 1) + '–' : 'up to ') + count(upTo) + ' CU';
       if (upTo !== null) from = upTo;
       return range;
     });
@@ -331,14 +331,14 @@
   }
   function unitPriceLines(price, currency) {
     if (price.pricingModel === 'PER_UNIT') {
-      const per = price.unitQuantity > 1 ? count(price.unitQuantity) + ' units' : 'unit';
+      const per = price.unitQuantity > 1 ? count(price.unitQuantity) + ' CU' : 'CU';
       return [money(price.unitAmount || '0') + ' ' + currency + ' per ' + per];
     }
     const ranges = tierRanges(price.tiers || []);
     return [price.pricingModel === 'VOLUME' ? 'Volume' : 'Graduated'].concat((price.tiers || []).map((t, i) => {
       const parts = [];
       const zero = !/[1-9]/.test(String(t.unitAmount ?? ''));
-      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(money(t.unitAmount) + ' ' + currency + ' per unit');
+      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(money(t.unitAmount) + ' ' + currency + ' per CU');
       if (t.flatAmount !== null && t.flatAmount !== undefined) parts.push('+ ' + money(t.flatAmount) + ' ' + currency + ' for the tier');
       return ranges[i] + ': ' + (parts.join(' ') || 'free');
     }));
@@ -356,8 +356,8 @@
     const agentOnly = f => DIMENSIONS[String(f?.field || '').trim().toLowerCase()] !== 'agentId' || filterMatches(f, { agentId });
     const ids = unitsIdSet(unitsMeters);
     const prices = (pricing.prices || []).filter(p => p && ids.has(p.meterId) && (p.filters || []).every(agentOnly));
-    if (!prices.length) return ['No price for agent units'];
-    if (prices.length > 1) return ['Price per unit depends on the capability or outcome', 'Billed every ' + period];
+    if (!prices.length) return ['No price for capability units'];
+    if (prices.length > 1) return ['Price per CU depends on the capability or outcome', 'Billed every ' + period];
     return unitPriceLines(prices[0], pricing.currency).concat(['Billed every ' + period]);
   }
 

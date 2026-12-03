@@ -108,7 +108,7 @@
       update();
     }
     input.inputMode = 'numeric';
-    input.placeholder = optional ? 'Optional' : 'Units';
+    input.placeholder = optional ? 'Optional' : 'CU';
     input.value = item.units ?? '';
     const sync = () => input.setAttribute('aria-invalid', String(item.units !== undefined && !validUnits(item.units)));
     input.addEventListener('input', () => {
@@ -146,8 +146,8 @@
     // Only a missing or blocked meter needs saying.
     if (state === 'ready') return;
     if (state === 'conflict') {
-      meterLine.append(node('span', 'ag-units-meter-problem', 'No Units meter: the ID “' + UNITS_METER.id
-        + '” is taken. Create a Units meter in Settings → Meters.'));
+      meterLine.append(node('span', 'ag-units-meter-problem', 'No Capability units meter: the ID “' + UNITS_METER.id
+        + '” is taken. Create a Capability units meter in Settings → Meters.'));
       return;
     }
     meterLine.append(node('span', '', 'No “' + UNITS_METER.displayName + '” meter yet. '));
@@ -194,7 +194,7 @@
       return;
     }
     const hint = node('p', 'cfg-field-hint ag-charges-hint',
-      'Price per report on each plan.');
+      'Price per use on each plan.');
     hint.id = 'ag-charges-hint';
     chargesBox.append(hint);
     const agentId = document.getElementById('ag-handle')?.value.trim() || '';
@@ -202,7 +202,7 @@
     // A group per capability: its own row (units per report, if any), then its outcomes, which fold.
     const groups = offer.capabilities.filter(cap => cap.units !== undefined || cap.outcomes.length);
     if (!groups.length) {
-      chargesBox.append(node('p', 'cfg-form-card-desc', 'Add units to see prices.'));
+      chargesBox.append(node('p', 'cfg-form-card-desc', 'Add CU to see prices.'));
       return;
     }
     const wrap = node('div', 'ag-price-grid-wrap');
@@ -211,7 +211,7 @@
     table.setAttribute('aria-describedby', hint.id);
     // Each plan's heading carries its price per unit, so the cells below read as units × that price.
     const head = table.createTHead().insertRow();
-    ['Capability / outcome', 'Units'].forEach(text => {
+    ['Capability / outcome', 'CU'].forEach(text => {
       const th = node('th', '', text);
       th.scope = 'col';
       head.append(th);
@@ -262,8 +262,8 @@
       if (folded) th.append(node('span', 'ag-charge-count', cap.outcomes.length === 1 ? '1 outcome' : cap.outcomes.length + ' outcomes'));
       if (cap.units !== undefined) {
         th.append(node('small', 'ag-charge-sub', cap.outcomes.length
-          ? 'Every report, added to its outcome'
-          : 'Every report'));
+          ? 'Base, added to each outcome'
+          : 'Base, every use'));
       }
       capRow.append(th);
       capRow.insertCell().textContent = own ? count(cap.units) : '—';
@@ -283,7 +283,7 @@
         const total = reportUnits(cap, o);
         const unitsCell = tr.insertCell();
         unitsCell.textContent = validUnits(total) ? count(total) : '—';
-        if (own && validUnits(o.units)) unitsCell.append(node('small', 'ag-charge-sub', count(o.units) + ' + ' + count(cap.units) + ' per report'));
+        if (own && validUnits(o.units)) unitsCell.append(node('small', 'ag-charge-sub', count(o.units) + ' + ' + count(cap.units) + ' base'));
         priceCells(tr, plan => chargeSummary(plan.pricing, { agentId, capabilityId: cap.id, outcomeId: o.id }, total, ids));
       });
     });
@@ -442,7 +442,7 @@
     const section = group(box, 'Outcomes');
     if (!cap.outcomes.length) {
       const start = node('div', 'ag-outcome-start');
-      start.append(node('p', 'cfg-form-card-desc', validUnits(cap.units) ? 'Charged per report.' : 'Optional.'));
+      start.append(node('p', 'cfg-form-card-desc', validUnits(cap.units) ? 'Charged the base CU on every use.' : 'Optional.'));
       section.append(start);
     }
     cap.outcomes.forEach((outcome, oi) => {
@@ -461,11 +461,11 @@
         syncId();
         renderCharges();
       });
-      const units = unitsField(line, 'Units', outcome, { optional: false,
+      const units = unitsField(line, 'CU', outcome, { optional: false,
         dims: () => ({ agentId: agentHandle(), capabilityId: cap.id, outcomeId: outcome.id }),
         total: () => reportUnits(cap, outcome),
-        totalNote: () => (validUnits(cap.units) ? 'with the capability’s ' + count(cap.units) + ' per report: '
-          + count(reportUnits(cap, outcome)) + ' units' : '') }, refresh);
+        totalNote: () => (validUnits(cap.units) ? 'with ' + count(cap.units) + ' base CU: '
+          + count(reportUnits(cap, outcome)) + ' CU' : '') }, refresh);
       units.id = 'ag-outcome-units-' + ci + '-' + oi;
       field(line, 'Description', outcome, 'description').placeholder = 'Optional';
       action(line, 'Remove', () => {
@@ -509,7 +509,7 @@
       syncId();
       refresh();
     });
-    const every = unitsField(grid, 'Units per report', cap, { optional: true,
+    const every = unitsField(grid, 'Base CU', cap, { optional: true,
       dims: () => ({ agentId: agentHandle(), capabilityId: cap.id }) }, refresh);
     every.id = 'ag-cap-units-' + ci;
     renderOutcomes(box, cap, ci, refresh);

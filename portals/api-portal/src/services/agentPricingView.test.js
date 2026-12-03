@@ -88,12 +88,12 @@ test('the Pricing partial shows the chosen plan in the plan bar and hides the ot
     assert.match(html, /<option value="free" selected>Free \(your plan\)<\/option>/);
     assert.match(html, /data-plan="free">\s*<span class="agent-pricing-current">/);
     assert.match(html, /href="#subscriptionCard-pro" data-plan-card="pro">Subscribe to Pro</);
-    assert.match(html, /<span>Capability \/ outcome<\/span>\s*<span>Units<\/span>\s*<span>Price<\/span>/);
+    assert.match(html, /<span>Capability \/ outcome<\/span>\s*<span>CU<\/span>\s*<span>Price<\/span>/);
     assert.match(html, /agent-pricing-outcome-name">No outcome reported</);
-    assert.match(html, /<span class="visually-hidden">Units: <\/span>52<\/span>/);
+    assert.match(html, /<span class="visually-hidden">Capability units: <\/span>52<\/span>/);
     assert.match(html, /<span data-plan="pro" hidden>0\.52 USD<\/span>/);
     assert.match(html, /<span data-plan="pro" hidden>from 0\.02 USD<\/span>/);
-    assert.match(html, /<div class="agent-pricing-cap agent-pricing-cap--single">[\s\S]*?Match[\s\S]*?Units: <\/span>4/);
+    assert.match(html, /<div class="agent-pricing-cap agent-pricing-cap--single">[\s\S]*?Match[\s\S]*?Capability units: <\/span>4/);
     // A capability's description is not shown: its name says what it is.
     assert.doesNotMatch(html, /Matches orders|Converts files/);
     assert.doesNotMatch(html, /\b(task|report(?!ed)|result|charged)s?\b/i); // the publisher's words only
@@ -104,5 +104,5 @@ test('the Pricing partial shows the chosen plan in the plan bar and hides the ot
     const bare = render({ capabilityPricing: view.build(caps, [], 'support', [], []) });
     assert.doesNotMatch(bare, /agent-pricing-bar"|agent-pricing-price|<span>Price<\/span>/);
     assert.match(bare, /agent-pricing-card agent-pricing-card--units/);
-    assert.match(bare, /Units: <\/span>52/);
+    assert.match(bare, /Capability units: <\/span>52/);
 });

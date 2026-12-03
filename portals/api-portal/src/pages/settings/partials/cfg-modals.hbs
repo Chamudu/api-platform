@@ -425,17 +425,17 @@
         <select id="mtr-type" class="cfg-form-input">
           <option value="REQUEST_COUNT">Requests</option>
           <option value="TOKENS">Tokens</option>
-          <option value="UNITS">Units</option>
+          <option value="UNITS">Capability units</option>
         </select>
       </div>
       {{!-- A Units meter adds up the units agents report for their capabilities and outcomes, which the
             platform works out from each agent's rate card. Its key is fixed. settings-meters.js shows
             this row for a Units meter only. --}}
       <div class="cfg-form-group" id="mtr-units-row" style="display:none;margin-bottom:24px;">
-        <label for="mtr-units-key">Units key</label>
+        <label for="mtr-units-key">Event field</label>
         <input type="text" id="mtr-units-key" class="cfg-form-input cfg-form-input--mono" readonly
           value="{{meterRegistry.unitsEventKey}}" aria-describedby="mtr-units-hint" />
-        <p class="cfg-field-hint" id="mtr-units-hint">The units each agent report is worth, from the agent's rate card (Settings → Agents → Pricing). Fixed: plans price these units.</p>
+        <p class="cfg-field-hint" id="mtr-units-hint">The usage event field this meter adds up: the capability units (CU) set in Settings → Agents → Pricing. Fixed.</p>
       </div>
       {{!-- A Tokens meter adds up the number at this key (typeKey). settings-meters.js shows it for a
             Tokens meter only. The key is typed, or picked from our gateway's token keys. --}}

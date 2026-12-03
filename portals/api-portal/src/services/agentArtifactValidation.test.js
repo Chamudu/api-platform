@@ -260,11 +260,11 @@ test('rate card: checked only with monetization on, with units and no prices of 
     assert.ok(ok(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C, on, offer(cap({ units: undefined }))));
     rejects(spec, C, `Field '${FIELD}' is invalid. Give each capability an ID of up to 128 lowercase letters, digits, dots, hyphens or underscores, starting with a letter or digit.`,
         on, offer(cap({ id: 'Triage Invoices' })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of units from 1 to 1,000,000.`,
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of CU from 1 to 1,000,000.`,
         on, offer(cap({ outcomes: [outcome({ units: undefined })] })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of units from 1 to 1,000,000.`,
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of CU from 1 to 1,000,000.`,
         on, offer(cap({ outcomes: [outcome({ units: 1.5 })] })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Triage: give every report a whole number of units from 1 to 1,000,000, or leave it empty.`,
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage: give the base a whole number of CU from 1 to 1,000,000, or leave it empty.`,
         on, offer(cap({ units: 0 })));
     rejects(spec, C, `Field '${FIELD}' is invalid. Triage: prices now come from plans. Remove the capability’s rates.`,
         on, offer(cap({ rates: [] })));

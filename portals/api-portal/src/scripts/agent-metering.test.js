@@ -31,8 +31,8 @@ test('validate: units are whole numbers from 1 to 1,000,000; a capability\'s own
     assert.equal(m.validate(offer([cap({ units: 2 })])), '');
     assert.equal(m.validate(offer([cap({ outcomes: [outcome({ units: 1000000 })] })])), '');
     assert.match(m.validate(offer([cap({ outcomes: [outcome({ units: 1000001 })] })])), /1 to 1,000,000/);
-    assert.match(m.validate(offer([cap({ outcomes: [outcome({ units: '5' })] })])), /whole number of units/);
-    assert.match(m.validate(offer([cap({ units: 0 })])), /every report/);
+    assert.match(m.validate(offer([cap({ outcomes: [outcome({ units: '5' })] })])), /whole number of CU/);
+    assert.match(m.validate(offer([cap({ units: 0 })])), /give the base/);
     assert.match(m.validate(offer([cap({ outcomes: [outcome({ units: undefined })] })])), /give the outcome/);
     // While editing, an outcome may still lack units.
     assert.equal(m.validate(offer([cap({ outcomes: [outcome({ units: undefined })] })]), { partial: true }), '');
@@ -41,11 +41,11 @@ test('validate: units are whole numbers from 1 to 1,000,000; a capability\'s own
 test('validate: a capability needs units per report or an outcome, but loading still accepts one with neither', () => {
     assert.equal(m.validate(offer([cap({ units: 3, outcomes: [] })])), '');
     assert.equal(m.validate(offer([cap()])), '');
-    assert.equal(m.validate(offer([cap({ outcomes: [] })])), 'Refund: set units per report or add an outcome.');
+    assert.equal(m.validate(offer([cap({ outcomes: [] })])), 'Refund: set base CU or add an outcome.');
     assert.equal(m.validate(offer([cap({ outcomes: [] })]), { partial: true }), '');
     const stored = m.read(annotations(offer([cap({ outcomes: [] })])));
     assert.equal(stored.capabilities.length, 1);
-    assert.throws(() => m.write({ metadata: {} }, stored), /set units per report or add an outcome/);
+    assert.throws(() => m.write({ metadata: {} }, stored), /set base CU or add an outcome/);
 });
 
 test('read: drops money prices saved before units; write refuses an incomplete rate card', () => {
@@ -119,9 +119,9 @@ test('chargeSummary: the text the editor and the agent page show', () => {
     ] };
     assert.deepEqual(m.chargeSummary(usage([volume], 'EUR'), dims, 50), [
         'Volume',
-        'up to 1,000 units: 1.00 EUR',
-        '1,001–5,000 units: 0.50 EUR',
-        'above 5,000 units: + 40 EUR for the tier',
+        'up to 1,000 CU: 1.00 EUR',
+        '1,001–5,000 CU: 0.50 EUR',
+        'above 5,000 CU: + 40 EUR for the tier',
     ]);
 });
 
@@ -129,32 +129,32 @@ test('planUnitSummary: a plan\'s price per unit for this agent, as its column he
     assert.deepEqual(m.planUnitSummary(null, 'support'), ['Free plan']);
     assert.deepEqual(m.planUnitSummary({ pricingType: 'FLAT_RATE', currency: 'USD', billingPeriod: 'YEAR', flatAmount: '100' }, 'support'),
         ['100.00 USD per year', 'Features included']);
-    assert.deepEqual(m.planUnitSummary(usage([perUnit('0.01')]), 'support'), ['0.01 USD per unit', 'Billed every month']);
-    assert.deepEqual(m.planUnitSummary(usage([perUnit('0.50', { unitQuantity: 1000 })]), 'support'), ['0.50 USD per 1,000 units', 'Billed every month']);
+    assert.deepEqual(m.planUnitSummary(usage([perUnit('0.01')]), 'support'), ['0.01 USD per CU', 'Billed every month']);
+    assert.deepEqual(m.planUnitSummary(usage([perUnit('0.50', { unitQuantity: 1000 })]), 'support'), ['0.50 USD per 1,000 CU', 'Billed every month']);
     const graduated = { meterId: 'agent-units', filters: [], pricingModel: 'GRADUATED', tiers: [
         { upTo: 1000, unitAmount: '0', flatAmount: null },
         { upTo: null, unitAmount: '0.01', flatAmount: null },
     ] };
     assert.deepEqual(m.planUnitSummary(usage([graduated]), 'support'),
-        ['Graduated', 'up to 1,000 units: free', 'above 1,000 units: 0.01 USD per unit', 'Billed every month']);
+        ['Graduated', 'up to 1,000 CU: free', 'above 1,000 CU: 0.01 USD per CU', 'Billed every month']);
     // A price filtered to another agent does not apply; two that apply depend on the feature.
     const sales = perUnit('0.05', { filters: [{ field: 'Agent ID', operator: 'EQUALS', values: ['sales'] }] });
-    assert.deepEqual(m.planUnitSummary(usage([sales]), 'support'), ['No price for agent units']);
+    assert.deepEqual(m.planUnitSummary(usage([sales]), 'support'), ['No price for capability units']);
     assert.deepEqual(m.planUnitSummary(usage([sales, perUnit('0.01', { filters: [{ field: 'Agent ID', operator: 'NOT_EQUALS', values: ['sales'] }] })]), 'support'),
-        ['0.01 USD per unit', 'Billed every month']);
+        ['0.01 USD per CU', 'Billed every month']);
     const refunds = perUnit('0.02', { filters: [{ field: 'Capability ID', operator: 'EQUALS', values: ['refund'] }] });
     const others = perUnit('0.01', { filters: [{ field: 'Capability ID', operator: 'NOT_EQUALS', values: ['refund'] }] });
     assert.deepEqual(m.planUnitSummary(usage([refunds, others]), 'support'),
-        ['Price per unit depends on the capability or outcome', 'Billed every month']);
-    assert.deepEqual(m.planUnitSummary(usage([{ ...perUnit('1'), meterId: 'requests' }]), 'support'), ['No price for agent units']);
+        ['Price per CU depends on the capability or outcome', 'Billed every month']);
+    assert.deepEqual(m.planUnitSummary(usage([{ ...perUnit('1'), meterId: 'requests' }]), 'support'), ['No price for capability units']);
 });
 
 test('UNITS meters: their own type, labels and fixed key; TOKENS unchanged', () => {
     const labels = require('../utils/meterLabels');
     const { validateMeter } = require('../services/billing/meterValidation');
     assert.equal(m.UNITS_METER.type, 'UNITS');
-    assert.equal(labels.meterTypeLabel('UNITS'), 'Units');
-    assert.equal(labels.meterUnit({ type: 'UNITS', type_key: m.UNITS_METER.typeKey }), 'unit');
+    assert.equal(labels.meterTypeLabel('UNITS'), 'Capability units');
+    assert.equal(labels.meterUnit({ type: 'UNITS', type_key: m.UNITS_METER.typeKey }), 'capability unit');
     // Tokens stay tokens, whatever key they add up.
     assert.equal(labels.meterTypeLabel('TOKENS'), 'Tokens');
     assert.equal(labels.meterUnit({ type: 'TOKENS', type_key: m.UNITS_METER.typeKey }), 'token');
@@ -194,7 +194,7 @@ test('any Units meter counts agent units, whatever its ID', () => {
     assert.equal(m.planPrice(pricing, dims).kind, 'none'); // without the org's meters, only agent-units is known
     assert.equal(m.planPrice(pricing, dims, ['agent-capability-meter']).kind, 'usage');
     assert.deepEqual(m.chargeSummary(pricing, dims, 50, ['agent-capability-meter']), ['3.75 USD']);
-    assert.deepEqual(m.planUnitSummary(pricing, 'support', ['agent-capability-meter']), ['0.15 USD per 2 units', 'Billed every month']);
+    assert.deepEqual(m.planUnitSummary(pricing, 'support', ['agent-capability-meter']), ['0.15 USD per 2 CU', 'Billed every month']);
 });
 
 test('inlineCharge: one short line of what a report costs on each offered plan', () => {

@@ -123,7 +123,8 @@ function priceItem(price, currency, unit, name) {
  *                            already names the period);
  *   priceItems               one { name, text, tiers, hint } per usage price not in the headline,
  *                            shown under Pricing details; named only when there are several, since
- *                            the meter's name means nothing to a subscriber beside its unit.
+ *                            the meter's name means nothing to a subscriber beside its unit;
+ *   priceSections            every usage price as { meterId, name, text, tiers, hint }, always named.
  * The amounts carry the currency's symbol, such as $, A$ or €, or its code.
  * A price is named after its meter and values ("Requests · GET") and says what is counted
  * ("request").
@@ -155,6 +156,10 @@ async function decoratePlans(orgId, plans) {
         const named = listed.length > 1;
         plan.priceItems = listed.map((price) => priceItem(price, pricing.currency, unitOf(price, meters),
             named ? nameOf(price, meters) : null));
+        // Every usage price, named after its meter, for a page that lists a plan's prices by meter
+        // (the agent page's plan pricing dialog).
+        plan.priceSections = prices.map((price) => ({ meterId: price.meterId,
+            ...priceItem(price, pricing.currency, unitOf(price, meters), nameOf(price, meters)) }));
         plan.billingNote = pricing.pricingType === 'FLAT_RATE' ? null
             : `Billed ${PERIOD_ADVERBS[pricing.billingPeriod] || String(pricing.billingPeriod).toLowerCase()}`;
     }

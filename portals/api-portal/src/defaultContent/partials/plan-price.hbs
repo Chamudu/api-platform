@@ -27,7 +27,9 @@
 {{#if billingNote}}<div class="aov-plan-billing">{{billingNote}}</div>{{/if}}
 {{#if priceItems.length}}
 {{!-- The prices behind the headline, collapsed; the subscribe dialog lists them from here (plan-checkout.js). --}}
-<details class="aov-plan-pricing">
+{{!-- On an agent page the plan pricing dialog shows these, so the card keeps only the headline;
+      the details stay in the page for the subscribe dialog. --}}
+<details class="aov-plan-pricing"{{#if @root.planPricing}} hidden{{/if}}>
   <summary class="aov-plan-pricing-toggle">Pricing details<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
   <div class="aov-plan-pricing-body">
     {{#each priceItems}}

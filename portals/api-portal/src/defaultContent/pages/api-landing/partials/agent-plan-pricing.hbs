@@ -1,0 +1,120 @@
+{{!--
+ * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ *
+ * WSO2 LLC. licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+--}}
+{{!-- The agent page's plan pricing dialog (agentPricingView.build panels): one tab per plan, and in
+      each a card per capability (its price, or its base price and then its outcomes' prices), then
+      a card per other meter the plan prices. A plan card's "View pricing", a click on the card, or
+      the Pricing section's button opens it (agent-pricing.js). --}}
+{{#with @root.planPricing}}
+<link rel="stylesheet" href="{{basePath}}/technical-styles/agent-pricing.css">
+<div class="mc-overlay apd-overlay" id="agentPlanPricing" hidden data-plan-pricing-dialog>
+  <div class="apd-modal" role="dialog" aria-modal="true" aria-labelledby="agentPlanPricingTitle">
+    <div class="apd-head">
+      <div class="apd-head-text">
+        <h2 class="apd-title" id="agentPlanPricingTitle">Pricing</h2>
+        <p class="apd-sub">{{or @root.apiMetadata.title @root.apiMetadata.name}}</p>
+      </div>
+      <button type="button" class="mc-modal-close" data-apd-close aria-label="Close">&times;</button>
+    </div>
+
+    {{#if panels.[1]}}
+    {{!-- The tab row scrolls sideways when the plans don't fit; its edges fade where more tabs are
+          hidden (agent-pricing.js sets data-more-left / data-more-right). --}}
+    <div class="apd-tabs-wrap" data-apd-tabs-wrap>
+    <div class="apd-tabs" role="tablist" aria-label="Plans" data-apd-tabs>
+      {{#each panels}}
+      <button type="button" class="apd-tab" role="tab" id="apd-tab-{{id}}" aria-controls="apd-panel-{{id}}"
+        aria-selected="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}"
+        data-apd-tab="{{id}}">{{name}}</button>
+      {{/each}}
+    </div>
+    </div>
+    {{/if}}
+
+    {{#each panels}}
+    <div class="apd-panel" {{#if ../panels.[1]}}role="tabpanel" aria-labelledby="apd-tab-{{id}}" {{/if}}id="apd-panel-{{id}}" tabindex="-1"
+      data-apd-panel="{{id}}"{{#unless selected}} hidden{{/unless}}>
+      <p class="apd-plan"><strong>{{name}}</strong> · {{billing}}{{#if fee}} · {{fee}}{{/if}}{{#if current}}<span class="apd-badge">Your plan</span>{{/if}}</p>
+
+      <ul class="apd-cards">
+        {{#each capabilities.list}}
+        <li class="apd-card">
+          {{#if rows.length}}
+          {{!-- A capability with outcomes folds them behind its arrow (a native details element). --}}
+          <details class="apd-card-fold"{{#if ../capabilities.open}} open{{/if}}>
+            <summary class="apd-card-head">
+              <span class="apd-card-name"><i class="bi bi-chevron-right apd-chevron" aria-hidden="true"></i>{{name}}</span>
+              {{#if price}}<span class="apd-card-price">{{price}}{{#if note}}<small>{{note}}</small>{{/if}}</span>{{/if}}
+            </summary>
+            {{!-- "Per outcome": each outcome's price is the full price of a use that ends with it, base price included. --}}
+            <div class="apd-outcomes{{#if described}} apd-outcomes--described{{/if}}" role="table" aria-label="Outcomes of {{name}}, price per outcome, base price included">
+              <div class="apd-outcomes-head" role="row">
+                <span role="columnheader">Outcomes</span>
+                {{#if described}}<span role="columnheader">Description</span>{{/if}}
+                <span role="columnheader">Per outcome</span>
+              </div>
+              {{#each rows}}
+              <div class="apd-outcome" role="row">
+                <span class="apd-outcome-name" role="cell">{{name}}</span>
+                {{#if ../described}}<span class="apd-outcome-desc" role="cell">{{description}}</span>{{/if}}
+                <span class="apd-outcome-price" role="cell">{{price}}{{#if note}}<small>{{note}}</small>{{/if}}</span>
+              </div>
+              {{/each}}
+            </div>
+          </details>
+          {{else}}
+          <div class="apd-card-head">
+            <span class="apd-card-name">{{name}}</span>
+            {{#if price}}<span class="apd-card-price">{{price}}{{#if note}}<small>{{note}}</small>{{/if}}</span>{{/if}}
+          </div>
+          {{/if}}
+        </li>
+        {{/each}}
+
+        {{#each meters}}
+        <li class="apd-card">
+          <div class="apd-card-head">
+            <span class="apd-card-name">{{name}}</span>
+            <span class="apd-card-price">{{text}}{{#if hint}}<small>{{hint}}</small>{{/if}}</span>
+          </div>
+          {{#if tiers}}
+          <table class="aov-plan-tier-table apd-tiers">
+            <thead><tr>{{#each tiers.headers}}<th scope="col">{{this}}</th>{{/each}}</tr></thead>
+            <tbody>{{#each tiers.rows}}<tr>{{#each cells}}<td>{{this}}</td>{{/each}}</tr>{{/each}}</tbody>
+          </table>
+          {{/if}}
+        </li>
+        {{/each}}
+      </ul>
+
+      {{#unless capabilities}}{{#unless meters.length}}
+      <p class="apd-empty">{{#if fee}}Everything is included in the plan fee.{{else}}{{#if (eq billing "No charge")}}This plan is free.{{else}}This plan has no usage prices.{{/if}}{{/if}}</p>
+      {{/unless}}{{/unless}}
+
+      <div class="apd-foot">
+        {{#if capabilities}}<span class="apd-foot-note">Preview prices · nothing is billed for capability use yet</span>{{/if}}
+        {{#unless current}}
+        <button type="button" class="dp-btn dp-btn--primary apd-subscribe" data-apd-subscribe="{{id}}">Subscribe to {{name}}</button>
+        {{/unless}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+</div>
+<script src="{{basePath}}/technical-scripts/agent-pricing.js" defer></script>
+{{/with}}

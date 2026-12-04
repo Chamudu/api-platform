@@ -25,7 +25,7 @@
   {{#each subscriptionPlans}}
   <div class="aov-plan-card subscription-card{{#if (isCurrentPlan id @root.subscriptions)}} aov-plan-card--subscribed{{/if}}"
     id="subscriptionCard-{{id}}"
-    data-policy-name="{{id}}"{{#if paid}} data-paid{{/if}}{{#if pricing}} data-billing-period="{{pricing.billingPeriod}}"{{#if pricing.flatAmount}} data-flat-fee{{/if}}{{#if pricing.prices.length}} data-usage-prices="{{pricing.prices.length}}"{{/if}}{{/if}}>
+    data-policy-name="{{id}}"{{#if @root.planPricing}} data-pricing-card="{{id}}"{{/if}}{{#if paid}} data-paid{{/if}}{{#if pricing}} data-billing-period="{{pricing.billingPeriod}}"{{#if pricing.flatAmount}} data-flat-fee{{/if}}{{#if pricing.prices.length}} data-usage-prices="{{pricing.prices.length}}"{{/if}}{{/if}}>
     <div class="aov-plan-ribbon" aria-hidden="true">
       <div class="aov-plan-ribbon-label mcp-ribbon-label">SUBSCRIBED</div>
     </div>
@@ -42,8 +42,11 @@
       {{/unless}}
     </div>
     {{> plan-price}}
-    {{!-- Agent pages only: what one report costs on the plan, linking to the Pricing section. --}}
-    {{#if reportPrice}}<a class="aov-plan-report-price" href="#agent-pricing" data-plan-prices="{{id}}">{{reportPrice}} · See prices</a>{{/if}}
+    {{!-- Agent pages only: the plan pricing dialog (agent-plan-pricing.hbs), which a click
+          anywhere else on the card also opens. --}}
+    {{#if @root.planPricing}}
+    <button type="button" class="aov-plan-pricing-link" data-plan-pricing="{{id}}">View pricing<i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+    {{/if}}
     <div class="aov-plan-limit">
       {{#if limits.length}}{{#with (lookup limits 0)}}
       <span class="aov-plan-count">{{#if (eq limitCount -1)}}∞{{else}}{{limitCount}}{{/if}}</span>

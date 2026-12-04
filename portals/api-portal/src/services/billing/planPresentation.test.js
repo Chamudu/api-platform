@@ -114,3 +114,13 @@ test('several prices are named; the headline is the least per unit, or Pay per u
     assert.deepStrictEqual([mixedUnits.pricePrefix, mixedUnits.priceAmount, mixedUnits.priceUnit], [null, 'Pay per use', '']);
     assert.strictEqual(mixedUnits.priceItems.length, 2);
 });
+
+test('price sections list every usage price by meter, named, even the headline one', async () => {
+    const plan = usagePlan([{ meterId: 'calls', pricingModel: 'PER_UNIT', unitAmount: '0.01' }]);
+    const flat = { id: 'f', paid: true, pricing: { pricingType: 'FLAT_RATE', currency: 'USD', billingPeriod: 'MONTH',
+        flatAmount: '12', prices: [] } };
+    await decoratePlans('org', [plan, flat]);
+    assert.deepStrictEqual(plan.priceSections.map((s) => [s.meterId, s.name, s.text]),
+        [['calls', 'API Requests', '$0.01 per request']]);
+    assert.deepStrictEqual(flat.priceSections, []);
+});

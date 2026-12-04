@@ -446,8 +446,18 @@ const loadAgent = async (req, res, next) => {
         }
 
         const pricing = agentPricingView.build(discoverableCapabilities(metadata.agent), subscriptionPlans, apiHandle, unitsMeters, subscriptions);
-        // Each plan card says what a report costs on it, and links to the Pricing section.
-        subscriptionPlans.forEach((plan) => { if (pricing.cardLines[plan.id]) plan.reportPrice = pricing.cardLines[plan.id]; });
+        // A usage based plan's card says only how it is paid: its prices, which differ by capability,
+        // outcome and meter, are in the plan pricing dialog the card opens. (Its headline would
+        // otherwise be a price per capability unit, which consumers never see.)
+        subscriptionPlans.forEach((plan) => {
+            if (!plan.paid || !plan.pricing || plan.pricing.pricingType === 'FLAT_RATE') return;
+            plan.pricePrefix = null;
+            plan.priceAmount = 'Pay per use';
+            plan.priceUnit = '';
+            // The subscribe dialog lists the prices from the card's (hidden) details: all of them,
+            // now that the headline carries none.
+            plan.priceItems = plan.priceSections || plan.priceItems;
+        });
         const templateContent = {
             isAuthenticated: req.isAuthenticated(),
             apiMetadata: metadata,
@@ -455,6 +465,8 @@ const loadAgent = async (req, res, next) => {
             // The Pricing section: capabilities, and the plans' prices for them (one plan at a time).
             capabilityOffer: pricing.capabilities,
             capabilityPricing: pricing,
+            // The plan pricing dialog: each plan's prices by meter, opened from the plan cards.
+            planPricing: subscriptionPlans.length ? pricing : null,
             subscriptionPlans,
             subscriptions,
             hasPaidPlans: subscriptionPlans.some((plan) => plan.paid),

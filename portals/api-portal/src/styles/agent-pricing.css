@@ -16,95 +16,143 @@
  * under the License.
  */
 
-/* The agent page's Pricing section (agent-capability-offer.hbs) and the line it adds to plan cards. */
-.agent-pricing-intro { margin: 0 0 0.5rem; color: var(--text); }
-.agent-pricing-pending {
-  display: flex; gap: 0.5rem; align-items: baseline;
-  margin: 0 0 1rem; padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem; background: var(--info-surface); color: var(--text-strong); font-size: 0.8125rem;
+/* The agent page's pricing: the Pricing section (agent-capability-offer.hbs), the plan cards' price
+   line and "View pricing", and the plan pricing dialog (agent-plan-pricing.hbs). */
+
+/* ── The Pricing section: one line and a button ─────────────────────────── */
+.agent-pricing-teaser {
+  display: flex; align-items: center; gap: 0.875rem 1rem; flex-wrap: wrap;
+  padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: 0.875rem;
+  background: linear-gradient(135deg, var(--primary-surface), var(--surface) 70%);
 }
-
-/* One card: the plan bar, the column titles and the capabilities, so the prices read as the plan's. */
-.agent-pricing-card { border: 1px solid var(--border); border-radius: 0.875rem; background: var(--surface); overflow: hidden; }
-.agent-pricing-card [hidden] { display: none; }
-
-/* The plan bar: Plan [drop-down], the plan's price per unit, and Subscribe (or "Your plan"). */
-.agent-pricing-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.875rem;
-  padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--surface-sunken);
+.agent-pricing-teaser-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
+  background: var(--surface); color: var(--primary); font-size: 1.125rem;
+  box-shadow: 0 0 0 1px var(--border);
 }
-.agent-pricing-bar-label { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
-.agent-pricing-select {
-  min-width: 10rem; padding: 0.375rem 2rem 0.375rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 0.5rem;
-  background: var(--surface) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23637282' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.625rem center / 0.75rem;
-  appearance: none; color: var(--text-strong); font-size: 0.875rem; font-weight: 600; cursor: pointer;
+.agent-pricing-teaser-text { flex: 1 1 14rem; min-width: 0; }
+.agent-pricing-teaser-title { margin: 0; font-weight: 600; color: var(--text-strong); }
+.agent-pricing-teaser-desc { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--text-muted); }
+.agent-pricing-teaser-btn { flex: none; padding: 0.4375rem 1rem; font-size: 0.8125rem; }
+
+/* ── Plan cards: "View pricing" ───────────────────── */
+[data-pricing-card] { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+[data-pricing-card]:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 8%, transparent); }
+.aov-plan-pricing-link {
+  display: inline-flex; align-items: center; gap: 0.3125rem; margin: 0.25rem 0 0.125rem; padding: 0;
+  border: 0; background: none; color: var(--primary); font-size: 0.78125rem; font-weight: 600; cursor: pointer;
 }
-.agent-pricing-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.agent-pricing-bar-summary { color: var(--text-muted); font-size: 0.8125rem; }
-.agent-pricing-bar-action { margin-left: auto; }
-.agent-pricing-subscribe { padding: 0.375rem 1rem; font-size: 0.8125rem; }
-.agent-pricing-current { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--success); font-size: 0.8125rem; font-weight: 600; }
-
-/* Column titles and every line share one grid: name, units, price. Three type sizes only:
-   capability lines 0.9375rem semibold, outcomes 0.875rem, descriptions and labels 0.8125rem muted. */
-.agent-pricing-cols, .agent-pricing-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 8.5rem; align-items: baseline; column-gap: 1rem;
-}
-.agent-pricing-card--units .agent-pricing-cols, .agent-pricing-card--units .agent-pricing-row { grid-template-columns: minmax(0, 1fr) 4.5rem; }
-.agent-pricing-cols {
-  padding: 0.625rem 1.25rem 0.375rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em;
-  text-transform: uppercase; color: var(--text-muted);
-}
-.agent-pricing-cols > span:not(:first-child) { text-align: right; }
-
-/* A capability line; it folds its description and outcomes. Lines are separated, not boxed. */
-.agent-pricing-cap { border-top: 1px solid var(--border); }
-.agent-pricing-cols + .agent-pricing-cap { border-top-color: transparent; }
-.agent-pricing-cap-head { padding: 0.75rem 1.25rem; font-size: 0.9375rem; line-height: 1.4; }
-details > .agent-pricing-cap-head { cursor: pointer; list-style: none; }
-details > .agent-pricing-cap-head::-webkit-details-marker { display: none; }
-details > .agent-pricing-cap-head:hover { background: var(--surface-sunken); }
-.agent-pricing-cap-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.agent-pricing-cap-name { display: inline-flex; align-items: baseline; gap: 0.5rem; min-width: 0; font-weight: 600; color: var(--text-strong); }
-.agent-pricing-cap--single .agent-pricing-cap-name { padding-left: 1.1875rem; } /* lines up with names after a chevron */
-.agent-pricing-chevron { flex: none; font-size: 0.6875rem; color: var(--text-muted); transition: transform .15s ease; }
-.agent-pricing-cap[open] .agent-pricing-chevron { transform: rotate(90deg); }
-.agent-pricing-units { text-align: right; color: var(--text-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.agent-pricing-price { text-align: right; font-weight: 600; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.agent-pricing-price small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--text-muted); }
-
-.agent-pricing-cap-body { padding: 0 1.25rem 0.75rem 2.4375rem; }
-.agent-pricing-cap-body:empty { display: none; }
-.agent-pricing-desc { margin: 0 0 0.5rem; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.45; }
-.agent-pricing-outcomes { list-style: none; margin: 0; padding: 0; }
-/* An outcome: indented under its capability; its units and price line up with the columns. */
-.agent-pricing-outcome { padding: 0.4375rem 0; font-size: 0.875rem; }
-.agent-pricing-outcome + .agent-pricing-outcome { border-top: 1px dashed var(--border); }
-.agent-pricing-outcome-name { min-width: 0; color: var(--text-strong); }
-.agent-pricing-outcome-desc { display: block; margin-top: 0.125rem; font-size: 0.8125rem; color: var(--text-muted); }
-.agent-pricing-outcome .agent-pricing-price { font-weight: 500; }
-
-.agent-pricing-how { margin-top: 0.75rem; font-size: 0.8125rem; }
-.agent-pricing-how summary { cursor: pointer; font-weight: 600; color: var(--primary); }
-.agent-pricing-how ul { margin: 0.5rem 0 0; padding-left: 1.25rem; color: var(--text-muted); }
-.agent-pricing-how li + li { margin-top: 0.25rem; }
-
-/* Plan cards: what a report costs on the plan, linking to the section. */
-.aov-plan-report-price { display: inline-block; margin-top: 0.375rem; font-size: 0.78125rem; font-weight: 600; color: var(--primary); text-decoration: none; }
-.aov-plan-report-price:hover { text-decoration: underline; }
+.aov-plan-pricing-link i { font-size: 0.75rem; transition: transform .15s ease; }
+.aov-plan-pricing-link:hover i, [data-pricing-card]:hover .aov-plan-pricing-link i { transform: translateX(2px); }
+.aov-plan-pricing-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 0.25rem; }
 .agent-plan-card--flash { animation: agent-plan-flash 1.6s ease; }
 @keyframes agent-plan-flash {
   0%, 60% { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-surface); }
   100% { box-shadow: none; }
 }
+
+/* ── The plan pricing dialog: a card per capability, then per other meter ─ */
+.apd-overlay[hidden] { display: none; }
+.apd-modal {
+  display: flex; flex-direction: column; width: 38rem; max-width: 100%; max-height: calc(100vh - 2rem);
+  background: var(--surface); border-radius: 1rem; overflow: hidden;
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--ink) 30%, transparent); animation: mc-pop .2s ease;
+}
+.apd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem 0.75rem; }
+.apd-head-text { min-width: 0; }
+.apd-title { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--text-strong); }
+.apd-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Plan tabs: underlined, scrolling sideways when there are many plans; an edge fades where more tabs
+   are hidden. */
+.apd-tabs-wrap { position: relative; flex: none; }
+.apd-tabs-wrap::before, .apd-tabs-wrap::after {
+  content: ""; position: absolute; top: 0; bottom: 1px; width: 2.5rem; pointer-events: none;
+  opacity: 0; transition: opacity .15s ease;
+}
+.apd-tabs-wrap::before { left: 1.5rem; background: linear-gradient(to right, var(--surface), transparent); }
+.apd-tabs-wrap::after { right: 1.5rem; background: linear-gradient(to left, var(--surface), transparent); }
+.apd-tabs-wrap[data-more-left]::before, .apd-tabs-wrap[data-more-right]::after { opacity: 1; }
+.apd-tabs { display: flex; gap: 1.25rem; margin: 0 1.5rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 1px solid var(--border); flex: none; }
+.apd-tab {
+  flex: none; margin-bottom: -1px; padding: 0.5rem 0 0.625rem; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--text-muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.apd-tab:hover { color: var(--text-strong); }
+.apd-tab[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--primary); }
+.apd-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 0.25rem; }
+
+.apd-panel { flex: 1 1 auto; overflow-y: auto; padding: 1rem 1.5rem 0; }
+.apd-panel:focus { outline: none; }
+.apd-plan { margin: 0 0 0.875rem; font-size: 0.8125rem; color: var(--text-muted); }
+.apd-plan strong { color: var(--text-strong); font-weight: 600; }
+.apd-badge {
+  margin-left: 0.25rem; padding: 0.0625rem 0.5rem; border-radius: 999px;
+  background: var(--success-surface); color: var(--success); font-size: 0.6875rem; font-weight: 700;
+}
+
+/* A card: name on the left, the price in bold on the right, one muted line under each. */
+.apd-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.625rem; }
+.apd-card { padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); }
+.apd-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.apd-card-name { min-width: 0; font-weight: 600; color: var(--text-strong); }
+.apd-card-price, .apd-outcome-price { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.apd-card-price { max-width: 50%; font-weight: 700; color: var(--text-strong); }
+.apd-card-price small, .apd-outcome-price small {
+  display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-muted);
+}
+
+/* The fold: the card's header is the toggle, with an arrow before the name. */
+.apd-card-fold > summary { list-style: none; cursor: pointer; }
+.apd-card-fold > summary::-webkit-details-marker { display: none; }
+.apd-card-fold > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 0.375rem; }
+.apd-card-fold > summary .apd-card-name { display: inline-flex; align-items: baseline; gap: 0.5rem; }
+.apd-chevron { flex: none; font-size: 0.75rem; color: var(--text-muted); transition: transform .15s ease; }
+.apd-card-fold[open] .apd-chevron { transform: rotate(90deg); }
+
+/* Outcomes: name, description (when any outcome has one), price per outcome. The price column has a
+   fixed width, so the heading row and every outcome row share the same columns. */
+.apd-outcomes { margin-top: 0.75rem; padding-top: 0.625rem; border-top: 1px solid var(--border); }
+.apd-outcomes-head, .apd-outcome {
+  display: grid; grid-template-columns: minmax(0, 1fr) 8rem; align-items: baseline; column-gap: 1rem;
+}
+.apd-outcomes--described .apd-outcomes-head, .apd-outcomes--described .apd-outcome {
+  grid-template-columns: minmax(6rem, 0.8fr) minmax(0, 1.4fr) 8rem;
+}
+.apd-outcomes-head {
+  padding-bottom: 0.25rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.apd-outcomes-head > :last-child { text-align: right; }
+.apd-outcome { padding: 0.375rem 0; font-size: 0.875rem; color: var(--text); }
+.apd-outcome + .apd-outcome { border-top: 1px dashed var(--border); }
+.apd-outcome-name { min-width: 0; color: var(--text-strong); }
+.apd-outcome-desc { min-width: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.apd-outcome-price { font-weight: 600; color: var(--text-strong); }
+.apd-tiers { margin-top: 0.5rem; }
+.apd-empty { margin: 0; padding: 1rem; border-radius: 0.75rem; background: var(--surface-sunken); color: var(--text-muted); font-size: 0.875rem; }
+
+.apd-foot {
+  position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 1rem;
+  margin: 1rem -1.5rem 0; padding: 0.875rem 1.5rem; border-top: 1px solid var(--border); background: var(--surface);
+}
+.apd-foot:not(:has(*)) { display: none; }
+.apd-foot-note { margin-right: auto; font-size: 0.75rem; color: var(--text-muted); }
+
 @media (prefers-reduced-motion: reduce) {
   .agent-plan-card--flash { animation: none; border-color: var(--primary); }
-  .agent-pricing-chevron { transition: none; }
+  .aov-plan-pricing-link i, [data-pricing-card], .apd-chevron { transition: none; }
+  .apd-modal { animation: none; }
 }
 @media (max-width: 575.98px) {
-  .agent-pricing-bar-action { margin-left: 0; flex-basis: 100%; }
-  /* Phones: narrower number columns. */
-  .agent-pricing-cols, .agent-pricing-row { grid-template-columns: minmax(0, 1fr) 3rem 6.5rem; column-gap: 0.75rem; }
-  .agent-pricing-cap-head, .agent-pricing-cols, .agent-pricing-bar { padding-left: 1rem; padding-right: 1rem; }
-  .agent-pricing-cap-body { padding-left: 1rem; padding-right: 1rem; }
+  .apd-head, .apd-panel { padding-left: 1rem; padding-right: 1rem; }
+  .apd-tabs { margin: 0 1rem; }
+  .apd-tabs-wrap::before { left: 1rem; }
+  .apd-tabs-wrap::after { right: 1rem; }
+  /* Phones: the description goes under the outcome's name. */
+  .apd-outcomes--described .apd-outcomes-head > :nth-child(2) { display: none; }
+  .apd-outcomes--described .apd-outcomes-head, .apd-outcomes--described .apd-outcome { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+  .apd-outcomes--described .apd-outcome-desc { grid-column: 1; grid-row: 2; }
+  .apd-foot { margin: 1rem -1rem 0; padding: 0.75rem 1rem; flex-wrap: wrap; }
 }

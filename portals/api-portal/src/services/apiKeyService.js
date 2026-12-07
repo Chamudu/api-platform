@@ -22,6 +22,7 @@ const apiDao = require('../dao/apiDao');
 const applicationDao = require('../dao/applicationDao');
 const userIdpReferenceDao = require('../dao/userIdpReferenceDao');
 const { publish } = require('./webhooks/eventPublisher');
+const { platformKind } = require('./webhooks/platformKind');
 const subDao = require('../dao/subscriptionDao');
 const logger = require('../config/logger');
 const constants = require('../utils/constants');
@@ -77,7 +78,7 @@ async function resolveApi(orgId, apiId) {
         name: row.name || null,
         version: row.version || null,
         refId: row.ref_id || '',
-        type: row.type || null
+        type: platformKind(row.type)
     };
 }
 
@@ -89,7 +90,7 @@ async function resolveApiDirect(orgId, apiId) {
         name: row.name || null,
         version: row.version || null,
         refId: row.ref_id || '',
-        type: row.type || null
+        type: platformKind(row.type)
     };
 }
 
@@ -327,7 +328,7 @@ async function associateApplication({ orgId, apiId, keyId, appId, actor }) {
         if (!updated) throw Object.assign(new Error('API key not found'), { status: 404 });
 
         const meta = existing.api_metadata;
-        const api = { name: meta.name || null, version: meta.version || null, ref_id: meta.ref_id || '', type: meta.type || null };
+        const api = { name: meta.name || null, version: meta.version || null, ref_id: meta.ref_id || '', type: platformKind(meta.type) };
         await publishKeyApplicationUpdated(orgId, keyId, existing.handle, existing.display_name, api, application, t);
     });
 
@@ -350,7 +351,7 @@ async function removeApplicationAssociation({ orgId, apiId, keyId, actor }) {
     await db.withTransaction(async (t) => {
         await apiKeyDao.setApplication(orgId, keyId, null, actor, t);
         const meta = existing.api_metadata;
-        const api = { name: meta.name || null, version: meta.version || null, ref_id: meta.ref_id || '', type: meta.type || null };
+        const api = { name: meta.name || null, version: meta.version || null, ref_id: meta.ref_id || '', type: platformKind(meta.type) };
         await publishKeyApplicationUpdated(orgId, keyId, existing.handle, existing.display_name, api, null, t);
     });
 

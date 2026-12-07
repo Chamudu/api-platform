@@ -20,6 +20,7 @@ const subDao = require('../dao/subscriptionDao');
 const userIdpReferenceDao = require('../dao/userIdpReferenceDao');
 const db = require('../db/driver');
 const { publish: publishWebhookEvent } = require('./webhooks/eventPublisher');
+const { platformKind } = require('./webhooks/platformKind');
 const util = require('../utils/util');
 const constants = require('../utils/constants');
 const logger = require('../config/logger');
@@ -71,7 +72,7 @@ async function buildWebhookPayload(sub, apiMetadata, plan) {
             name: apiMetadata ? apiMetadata.name : null,
             version: apiMetadata ? apiMetadata.version : null,
             ref_id: apiMetadata ? (apiMetadata.ref_id || '') : '',
-            type: apiMetadata ? (apiMetadata.type || null) : null,
+            type: apiMetadata ? platformKind(apiMetadata.type) : null,
         },
     };
 }

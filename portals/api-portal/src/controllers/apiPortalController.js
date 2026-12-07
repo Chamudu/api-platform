@@ -21,6 +21,7 @@ const util = require('../utils/util');
 const appDao = require('../dao/applicationDao');
 const apiKeyService = require('../services/apiKeyService');
 const { publish } = require('../services/webhooks/eventPublisher');
+const { platformKind } = require('../services/webhooks/platformKind');
 const db = require('../db/driver');
 const constants = require('../utils/constants');
 const { ApplicationDTO } = require('../dto/applicationDto');
@@ -160,7 +161,7 @@ const publishApplicationDeletedEvents = async (orgId, applicationId, appToDelete
             }
             for (const key of affectedKeys) {
                 const meta = key.api_metadata;
-                const api = { name: meta.name || null, version: meta.version || null, ref_id: meta.ref_id || '', type: meta.type || null };
+                const api = { name: meta.name || null, version: meta.version || null, ref_id: meta.ref_id || '', type: platformKind(meta.type) };
                 await apiKeyService.publishKeyApplicationUpdated(orgId, key.uuid, key.handle, key.display_name, api, null, t);
             }
         });

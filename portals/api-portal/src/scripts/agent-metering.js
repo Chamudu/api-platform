@@ -18,8 +18,8 @@
 
 // An agent's rate card, shared by the Settings editor, the server's validation and the public agent
 // page. The agent gives each feature it reports (a capability, or one of its outcomes) a number of
-// units. Plans stay organization-wide: a usage plan prices the one "Agent units" meter, so what a
-// feature costs on a plan is its units times the plan's price per unit. Nothing reports units yet,
+// weight. Plans stay organization-wide: a usage plan prices the one "Capability weight" meter, so what a
+// feature costs on a plan is its weight times the plan's price per unit. Nothing reports weight yet,
 // so these terms are a preview.
 (function (root) {
   'use strict';
@@ -29,18 +29,18 @@
     Object.freeze({ field: 'Capability ID', eventKey: 'metadata.agentMetering.capabilityId' }),
     Object.freeze({ field: 'Outcome ID', eventKey: 'metadata.agentMetering.outcomeId' }),
   ]);
-  // The one meter every agent's units are counted on: a UNITS meter, adding up the units each report
+  // The one meter every agent's weights are counted on: a CAPABILITY_WEIGHT meter, adding up the weight each report
   // carries (worked out by the platform from the rate card, never taken from the reporter).
-  const UNITS_KEY = 'metadata.agentMetering.units';
-  const UNITS_METER = Object.freeze({
-    id: 'agent-units',
-    displayName: 'Capability units',
-    description: 'Capability units (CU) agents report for the capabilities and outcomes they run. Plans price these units.',
-    type: 'UNITS',
-    typeKey: UNITS_KEY,
+  const WEIGHT_KEY = 'metadata.agentMetering.weight';
+  const WEIGHT_METER = Object.freeze({
+    id: 'capability-weight',
+    displayName: 'Capability weight',
+    description: 'The capability weight agents report for the capabilities and outcomes they run. Plans set the price per weight.',
+    type: 'CAPABILITY_WEIGHT',
+    typeKey: WEIGHT_KEY,
     filterFields: reportFields.map(f => ({ field: f.field, eventKey: f.eventKey })),
   });
-  const MAX_UNITS = 1000000;
+  const MAX_WEIGHT = 1000000;
 
   const fresh = () => ({ discoverable: true, capabilities: [] });
   const validText = (value, limit) => typeof value === 'string' && value.trim().length > 0
@@ -50,8 +50,8 @@
   const ID = /^[a-z0-9][a-z0-9._-]{0,127}$/;
   const toId = name => String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 128).replace(/-+$/, '');
-  const validUnits = value => Number.isSafeInteger(value) && value >= 1 && value <= MAX_UNITS;
-  const UNITS_MESSAGE = 'a whole number of CU from 1 to ' + MAX_UNITS.toLocaleString('en-US');
+  const validWeight = value => Number.isSafeInteger(value) && value >= 1 && value <= MAX_WEIGHT;
+  const WEIGHT_MESSAGE = 'a weight that is a whole number from 1 to ' + MAX_WEIGHT.toLocaleString('en-US');
 
   function checkEntries(entries, kind, limit) {
     if (!Array.isArray(entries) || entries.length > limit) return 'Use up to ' + limit + ' ' + kind + ' entries.';
@@ -69,7 +69,7 @@
     return '';
   }
 
-  // `partial` accepts outcomes that have no units yet (an offer saved before units, still being
+  // `partial` accepts outcomes that have no weight yet (an offer saved before weight, still being
   // edited); a saved rate card needs them.
   function validate(offer, { partial = false } = {}) {
     if (!offer || typeof offer.discoverable !== 'boolean') return 'Invalid offer visibility.';
@@ -78,29 +78,44 @@
     for (const cap of offer.capabilities) {
       const outcomeProblem = checkEntries(cap.outcomes, 'outcome', 100);
       if (outcomeProblem) return cap.name + ': ' + outcomeProblem;
-      if (cap.units !== undefined && !validUnits(cap.units)) {
-        return cap.name + ': give the base ' + UNITS_MESSAGE + ', or leave it empty.';
+      if (cap.weight !== undefined && !validWeight(cap.weight)) {
+        return cap.name + ': give the base ' + WEIGHT_MESSAGE + ', or leave it empty.';
       }
-      // Units per report and outcomes are each optional, but a capability with neither is never
+      // Weight per report and outcomes are each optional, but a capability with neither is never
       // charged. Loading (`partial`) still accepts it, so a stored offer can be opened and fixed.
-      if (!partial && cap.units === undefined && !cap.outcomes.length) {
-        return cap.name + ': set base CU or add an outcome.';
+      if (!partial && cap.weight === undefined && !cap.outcomes.length) {
+        return cap.name + ': set a base weight or add an outcome.';
       }
       for (const outcome of cap.outcomes) {
-        if (outcome.units === undefined && partial) continue;
-        if (!validUnits(outcome.units)) return cap.name + ' · ' + outcome.name + ': give the outcome ' + UNITS_MESSAGE + '.';
+        if (outcome.weight === undefined && partial) continue;
+        if (!validWeight(outcome.weight)) return cap.name + ' · ' + outcome.name + ': give the outcome ' + WEIGHT_MESSAGE + '.';
       }
       if (cap.rates !== undefined) return cap.name + ': prices now come from plans. Remove the capability’s rates.';
     }
     return '';
   }
 
-  // Offers saved before units held money prices per plan (`rates`); those are dropped, and their
-  // outcomes wait for units.
+  // Offers saved before weight held money prices per plan (`rates`); those are dropped, and their
+  // outcomes wait for weight.
+  // Rate cards saved before the rename keep a capability's and an outcome's weight under `units`;
+  // this moves it to `weight` (a `weight` already there wins). Returns the offer, changed in place.
+  function upgrade(offer) {
+    const move = item => {
+      if (!item || typeof item !== 'object' || !Object.hasOwn(item, 'units')) return;
+      if (item.weight === undefined) item.weight = item.units;
+      delete item.units;
+    };
+    (offer?.capabilities || []).forEach(cap => {
+      move(cap);
+      (Array.isArray(cap?.outcomes) ? cap.outcomes : []).forEach(move);
+    });
+    return offer;
+  }
+
   function read(annotations) {
     if (!annotations || !Object.hasOwn(annotations, key)) return fresh();
     try {
-      const offer = JSON.parse(annotations[key]);
+      const offer = upgrade(JSON.parse(annotations[key]));
       (offer?.capabilities || []).forEach(cap => { if (cap) delete cap.rates; });
       return validate(offer, { partial: true }) ? null : offer;
     } catch { return null; }
@@ -123,23 +138,23 @@
     return offer ? offer.capabilities : [];
   }
 
-  // ── The units meter ─────────────────────────────────────────────────────
-  // Every Units meter counts agent units, whatever its ID: the IDs of an organization's Units meters
+  // ── The weight meter ─────────────────────────────────────────────────────
+  // Every weight meter counts capability weight, whatever its ID: the IDs of an organization's weight meters
   // (`id` in the settings page's list, `handle` in a database row).
-  function unitsMeterIds(meters) {
-    return (meters || []).filter(m => m && m.type === UNITS_METER.type).map(m => m.id || m.handle);
+  function weightMeterIds(meters) {
+    return (meters || []).filter(m => m && m.type === WEIGHT_METER.type).map(m => m.id || m.handle);
   }
-  // 'ready' (the organization has a Units meter), 'missing', or 'conflict' (none, and the ID the
-  // editor would create is taken by another meter, such as a Tokens one made before Units existed).
-  function unitsMeterState(meters) {
-    if (unitsMeterIds(meters).length) return 'ready';
-    return (meters || []).some(m => m && (m.id || m.handle) === UNITS_METER.id) ? 'conflict' : 'missing';
+  // 'ready' (the organization has a weight meter), 'missing', or 'conflict' (none, and the ID the
+  // editor would create is taken by another meter, such as a Tokens one made before the weight meter existed).
+  function weightMeterState(meters) {
+    if (weightMeterIds(meters).length) return 'ready';
+    return (meters || []).some(m => m && (m.id || m.handle) === WEIGHT_METER.id) ? 'conflict' : 'missing';
   }
-  // The Units meters a price may be on: the given IDs, or the editor's own meter when none are known.
-  const unitsIdSet = ids => new Set(ids && ids.length ? ids : [UNITS_METER.id]);
+  // The weight meters a price may be on: the given IDs, or the editor's own meter when none are known.
+  const weightIdSet = ids => new Set(ids && ids.length ? ids : [WEIGHT_METER.id]);
 
   // ── What a feature costs on a plan ──────────────────────────────────────
-  // A plan price's filters name meter properties; the units meter's are the report fields.
+  // A plan price's filters name meter properties; the weight meter's are the report fields.
   const DIMENSIONS = { 'agent id': 'agentId', 'capability id': 'capabilityId', 'outcome id': 'outcomeId' };
 
   // Whether a report with these values matches one price filter, as Moesif matches it: a report that
@@ -160,17 +175,17 @@
 
   /**
    * How a plan charges one feature. `pricing` is the plan's pricing as the REST API returns it, or
-   * null for a free plan; `dims` is { agentId, capabilityId, outcomeId }; `unitsMeters` the IDs of the
-   * organization's Units meters (unitsMeterIds). Returns
+   * null for a free plan; `dims` is { agentId, capabilityId, outcomeId }; `weightMeters` the IDs of the
+   * organization's weight meters (weightMeterIds). Returns
    *   { kind: 'free' }  a free plan       { kind: 'flat' }  a flat rate plan
-   *   { kind: 'none' }  a usage plan with no price for these units
+   *   { kind: 'none' }  a usage plan with no price for this weight
    *   { kind: 'usage', currency, price }  the plan's price that counts them.
    * Plans refuse two prices that count the same report, so at most one matches.
    */
-  function planPrice(pricing, dims, unitsMeters) {
+  function planPrice(pricing, dims, weightMeters) {
     if (!pricing) return { kind: 'free' };
     if (pricing.pricingType === 'FLAT_RATE') return { kind: 'flat' };
-    const ids = unitsIdSet(unitsMeters);
+    const ids = weightIdSet(weightMeters);
     const price = (pricing.prices || []).find(p => p && ids.has(p.meterId)
       && (p.filters || []).every(f => filterMatches(f, dims)));
     return price ? { kind: 'usage', currency: pricing.currency, price } : { kind: 'none' };
@@ -187,10 +202,10 @@
     const fraction = (scale ? digits.slice(-scale) : '').replace(/0+$/, '').padEnd(2, '0');
     return whole + '.' + fraction;
   }
-  // amount × units ÷ per, kept to 12 decimal places (rounded half up), at least 2 shown.
-  function times(amount, units, per = 1) {
+  // amount × weight ÷ per, kept to 12 decimal places (rounded half up), at least 2 shown.
+  function times(amount, weight, per = 1) {
     const { n, scale } = decimal(amount);
-    const total = n * BigInt(units);
+    const total = n * BigInt(weight);
     if (per === 1) return formatDecimal(total, scale);
     const SCALE = 12n;
     const divisor = BigInt(per);
@@ -199,20 +214,20 @@
   }
 
   /**
-   * What `units` cost under a usage price: { model: 'PER_UNIT', amount } (per report of the feature),
+   * What `weight` costs under a usage price: { model: 'PER_UNIT', amount } (per report of the feature),
    * or { model, tiers: [{ upTo, amount, flatAmount }] } for VOLUME and GRADUATED, where a tier's
-   * amount is what one report of the feature costs at that tier's unit price and `upTo` is in units.
+   * amount is what one report of the feature costs at that tier's unit price and `upTo` is in weight.
    */
-  function featureCharge(price, units) {
-    if (!price || !validUnits(units)) return null;
+  function featureCharge(price, weight) {
+    if (!price || !validWeight(weight)) return null;
     if (price.pricingModel === 'PER_UNIT') {
-      return { model: 'PER_UNIT', amount: times(price.unitAmount || '0', units, price.unitQuantity || 1) };
+      return { model: 'PER_UNIT', amount: times(price.unitAmount || '0', weight, price.unitQuantity || 1) };
     }
     return {
       model: price.pricingModel,
       tiers: (price.tiers || []).map(t => ({
         upTo: t.upTo ?? null,
-        amount: t.unitAmount !== null && t.unitAmount !== undefined ? times(t.unitAmount, units) : null,
+        amount: t.unitAmount !== null && t.unitAmount !== undefined ? times(t.unitAmount, weight) : null,
         flatAmount: t.flatAmount ?? null,
       })),
     };
@@ -221,15 +236,15 @@
   const count = n => Number(n).toLocaleString('en-US');
   /**
    * What one report of a feature costs on a plan, as lines of text: a single line, or for a tiered
-   * price its model and then a line per tier ("1,001–5,000 units: 0.50 USD").
+   * price its model and then a line per tier ("weight 1,001–5,000: 0.50 USD").
    */
-  function chargeSummary(pricing, dims, units, unitsMeters) {
-    if (!validUnits(units)) return ['—'];
-    const found = planPrice(pricing, dims, unitsMeters);
+  function chargeSummary(pricing, dims, weight, weightMeters) {
+    if (!validWeight(weight)) return ['—'];
+    const found = planPrice(pricing, dims, weightMeters);
     if (found.kind === 'free') return ['Included (free plan)'];
     if (found.kind === 'flat') return ['Included in the plan fee'];
     if (found.kind === 'none') return ['Not charged on this plan'];
-    const charge = featureCharge(found.price, units);
+    const charge = featureCharge(found.price, weight);
     if (charge.model === 'PER_UNIT') return [charge.amount + ' ' + found.currency];
     const ranges = tierRanges(charge.tiers);
     return [charge.model === 'VOLUME' ? 'Volume' : 'Graduated'].concat(charge.tiers.map((tier, i) => {
@@ -242,20 +257,20 @@
   }
 
   /**
-   * One line for a units field: what one report costs on each plan the agent offers
+   * One line for a weight field: what one report costs on each plan the agent offers
    * ([{ name, pricing }]), grouped so it stays short: "= 0.50 USD on Pro · 0.00–0.50 USD on Grad, by
    * usage tier · not charged on Requests". Plans that include it (flat or free) are left out.
-   * '' without units or plans, or when every plan includes it.
+   * '' without weight or plans, or when every plan includes it.
    */
-  function inlineCharge(plans, dims, units, unitsMeters) {
-    if (!validUnits(units) || !plans || !plans.length) return '';
+  function inlineCharge(plans, dims, weight, weightMeters) {
+    if (!validWeight(weight) || !plans || !plans.length) return '';
     const priced = [];
     const notCharged = [];
     for (const plan of plans) {
-      const found = planPrice(plan.pricing, dims, unitsMeters);
+      const found = planPrice(plan.pricing, dims, weightMeters);
       if (found.kind === 'free' || found.kind === 'flat') continue;
       if (found.kind === 'none') { notCharged.push(plan.name); continue; }
-      const charge = featureCharge(found.price, units);
+      const charge = featureCharge(found.price, weight);
       if (charge.model === 'PER_UNIT') {
         priced.push(charge.amount + ' ' + found.currency + ' on ' + plan.name);
         continue;
@@ -277,16 +292,16 @@
    *   kind 'usage': text is the amount ("0.52 USD"), or a range for a tiered price ("0.00–0.52 USD",
    *     note "by usage tier"); min is the lowest amount, to compare reports by.
    *   kind 'included': text "Included", note why (free plan, in the plan fee, or not priced on it).
-   *   kind 'none': units are missing; text "—".
+   *   kind 'none': weights are missing; text "—".
    */
-  function reportPrice(pricing, dims, units, unitsMeters) {
-    if (!validUnits(units)) return { kind: 'none', text: '—', note: '', min: null };
-    const found = planPrice(pricing, dims, unitsMeters);
+  function reportPrice(pricing, dims, weight, weightMeters) {
+    if (!validWeight(weight)) return { kind: 'none', text: '—', note: '', min: null };
+    const found = planPrice(pricing, dims, weightMeters);
     if (found.kind !== 'usage') {
       const note = { free: 'Free plan', flat: 'In the plan fee' }[found.kind] || 'Not charged on this plan';
       return { kind: 'included', text: 'Included', note, min: null };
     }
-    const charge = featureCharge(found.price, units);
+    const charge = featureCharge(found.price, weight);
     if (charge.model === 'PER_UNIT') {
       return { kind: 'usage', text: charge.amount + ' ' + found.currency, note: '', min: charge.amount, currency: found.currency };
     }
@@ -298,24 +313,24 @@
   }
 
   /**
-   * The units one report of an outcome adds up: the capability's own units, charged on every report,
-   * plus the outcome's (architecture §5: a single event). An outcome without valid units is returned
+   * The weight one report of an outcome adds up: the capability's own weight, charged on every report,
+   * plus the outcome's (architecture §5: a single event). An outcome without valid weight is returned
    * as it is, so callers show it as missing.
    */
-  function reportUnits(cap, outcome) {
-    if (!outcome) return cap.units;
-    if (!validUnits(outcome.units) || !validUnits(cap.units)) return outcome.units;
-    return cap.units + outcome.units;
+  function useWeight(cap, outcome) {
+    if (!outcome) return cap.weight;
+    if (!validWeight(outcome.weight) || !validWeight(cap.weight)) return outcome.weight;
+    return cap.weight + outcome.weight;
   }
 
   const PERIODS = { MONTH: 'month', YEAR: 'year' };
-  // A tier's range in CU: "up to 1,000 CU", "1,001–5,000 CU", "above 5,000 CU".
+  // A tier's range of weight: "weight up to 1,000", "weight 1,001–5,000", "weight above 5,000".
   function tierRanges(tiers) {
     let from = 0;
     return tiers.map(tier => {
       const upTo = tier.upTo ?? null;
-      const range = upTo === null ? (from ? 'above ' + count(from) + ' CU' : 'all CU')
-        : (from ? count(from + 1) + '–' : 'up to ') + count(upTo) + ' CU';
+      const range = upTo === null ? (from ? 'weight above ' + count(from) : 'any weight')
+        : 'weight ' + (from ? count(from + 1) + '–' : 'up to ') + count(upTo);
       if (upTo !== null) from = upTo;
       return range;
     });
@@ -329,41 +344,41 @@
     const [whole, frac = ''] = text.split('.');
     return whole + '.' + frac.padEnd(2, '0');
   }
-  function unitPriceLines(price, currency) {
+  function weightPriceLines(price, currency) {
     if (price.pricingModel === 'PER_UNIT') {
-      const per = price.unitQuantity > 1 ? count(price.unitQuantity) + ' CU' : 'CU';
+      const per = price.unitQuantity > 1 ? count(price.unitQuantity) + ' weight' : 'weight';
       return [money(price.unitAmount || '0') + ' ' + currency + ' per ' + per];
     }
     const ranges = tierRanges(price.tiers || []);
     return [price.pricingModel === 'VOLUME' ? 'Volume' : 'Graduated'].concat((price.tiers || []).map((t, i) => {
       const parts = [];
       const zero = !/[1-9]/.test(String(t.unitAmount ?? ''));
-      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(money(t.unitAmount) + ' ' + currency + ' per CU');
+      if (t.unitAmount !== null && t.unitAmount !== undefined && !zero) parts.push(money(t.unitAmount) + ' ' + currency + ' per weight');
       if (t.flatAmount !== null && t.flatAmount !== undefined) parts.push('+ ' + money(t.flatAmount) + ' ' + currency + ' for the tier');
       return ranges[i] + ': ' + (parts.join(' ') || 'free');
     }));
   }
 
   /**
-   * What a plan charges for an agent's units, as lines of text, for a column heading: its price per
+   * What a plan charges for an agent's weight, as lines of text, for a column heading: its price per
    * unit (and how it is billed), "Free", a flat fee that includes the features, or why it charges none.
    * Only prices that can apply to this agent count (a price filtered to another agent does not).
    */
-  function planUnitSummary(pricing, agentId, unitsMeters) {
+  function planWeightSummary(pricing, agentId, weightMeters) {
     if (!pricing) return ['Free plan'];
     const period = PERIODS[pricing.billingPeriod] || String(pricing.billingPeriod || 'month').toLowerCase();
     if (pricing.pricingType === 'FLAT_RATE') return [money(pricing.flatAmount) + ' ' + pricing.currency + ' per ' + period, 'Features included'];
     const agentOnly = f => DIMENSIONS[String(f?.field || '').trim().toLowerCase()] !== 'agentId' || filterMatches(f, { agentId });
-    const ids = unitsIdSet(unitsMeters);
+    const ids = weightIdSet(weightMeters);
     const prices = (pricing.prices || []).filter(p => p && ids.has(p.meterId) && (p.filters || []).every(agentOnly));
-    if (!prices.length) return ['No price for capability units'];
-    if (prices.length > 1) return ['Price per CU depends on the capability or outcome', 'Billed every ' + period];
-    return unitPriceLines(prices[0], pricing.currency).concat(['Billed every ' + period]);
+    if (!prices.length) return ['No price for capability weight'];
+    if (prices.length > 1) return ['Price per weight depends on the capability or outcome', 'Billed every ' + period];
+    return weightPriceLines(prices[0], pricing.currency).concat(['Billed every ' + period]);
   }
 
   const api = {
-    key, read, write, validate, publicCapabilities, reportFields, toId, validUnits, MAX_UNITS,
-    UNITS_METER, unitsMeterIds, unitsMeterState, planPrice, featureCharge, chargeSummary, inlineCharge, reportUnits, reportPrice, planUnitSummary,
+    key, read, write, validate, upgrade, publicCapabilities, reportFields, toId, validWeight, MAX_WEIGHT,
+    WEIGHT_METER, weightMeterIds, weightMeterState, planPrice, featureCharge, chargeSummary, inlineCharge, useWeight, reportPrice, planWeightSummary,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.agentMetering = api;

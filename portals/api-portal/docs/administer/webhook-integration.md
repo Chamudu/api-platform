@@ -147,7 +147,7 @@ All events share this top-level shape:
 
 - `org.ref_id` is the control-plane reference for the organisation; falls back to the internal org UUID when the org has not yet been linked to the control plane.
 - `encrypted_fields` lists the names of fields within `data` that carry an encrypted envelope. Always present — empty (`[]`) for events with no sensitive fields.
-- `data.api.type` uses the same Kind naming as the control plane: `RestApi`, `Mcp`, `WebSubApi`, `SOAP`, `WS`, or `GRAPHQL`.
+- `data.api.type` uses the same Kind naming as the control plane: `RestApi`, `Mcp`, `WebSubApi`, `SOAP`, `WS`, or `GRAPHQL`. An agent is sent as `AgentProxy`, with its `referenceId` as `data.api.ref_id`.
 
 The `data` field varies by event type and is described below.
 

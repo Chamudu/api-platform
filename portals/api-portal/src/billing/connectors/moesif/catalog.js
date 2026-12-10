@@ -17,7 +17,7 @@
  */
 'use strict';
 
-const { UNITS_EVENT_KEY } = require('../../../utils/meterLabels');
+const { WEIGHT_EVENT_KEY } = require('../../../utils/meterLabels');
 
 /*
  * The Moesif billing catalog objects for one paid plan on one API. Moesif links one billing meter
@@ -119,11 +119,11 @@ function priceMeter(meter, filters) {
 
 /**
  * What a meter adds up per counted call: each call (its weight), or the number at its event key:
- * the tokens of a TOKENS meter, the agent units of a UNITS meter. A call without the number adds 0.
+ * the tokens of a TOKENS meter, the capability weight of a CAPABILITY_WEIGHT meter. A call without the number adds 0.
  */
 function usageSum(meter) {
     if (meter.type === 'REQUEST_COUNT') return { sum: { field: FIELDS.weight, missing: 1 } };
-    if (meter.type === 'UNITS') return { sum: { field: meter.type_key || UNITS_EVENT_KEY, missing: 0 } };
+    if (meter.type === 'CAPABILITY_WEIGHT') return { sum: { field: meter.type_key || WEIGHT_EVENT_KEY, missing: 0 } };
     if (!meter.type_key) {
         throw new CatalogInputError(`The meter ${meter.handle} does not say which event key it adds up.`);
     }

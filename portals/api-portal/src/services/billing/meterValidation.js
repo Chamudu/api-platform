@@ -29,13 +29,13 @@
  */
 
 const crypto = require('crypto');
-const { TOKEN_EVENT_KEYS, UNITS_EVENT_KEY } = require('../../utils/meterLabels');
+const { TOKEN_EVENT_KEYS, WEIGHT_EVENT_KEY } = require('../../utils/meterLabels');
 
 // What a meter counts: requests (REQUEST_COUNT), each counting one, or the tokens of AI API
-// requests (TOKENS), adding up the number at the meter's typeKey, or the units agents report for
-// their capabilities and outcomes (UNITS), adding up the units the platform works out from each
-// agent's rate card (always UNITS_EVENT_KEY).
-const METER_TYPES = ['REQUEST_COUNT', 'TOKENS', 'UNITS'];
+// requests (TOKENS), adding up the number at the meter's typeKey, or the weight agents report for
+// their capabilities and outcomes (CAPABILITY_WEIGHT), adding up the weight the platform works out from each
+// agent's rate card (always WEIGHT_EVENT_KEY).
+const METER_TYPES = ['REQUEST_COUNT', 'TOKENS', 'CAPABILITY_WEIGHT'];
 
 // Our gateway's token counts (meterLabels.TOKEN_EVENT_KEYS) are what the settings page offers for a
 // TOKENS meter's key; the first is a new TOKENS meter's key. They are suggestions only: any key is
@@ -163,16 +163,16 @@ function validateFilterFields(raw) {
 }
 
 /**
- * The event key a meter adds up: required for TOKENS, always UNITS_EVENT_KEY for UNITS (given or
+ * The event key a meter adds up: required for TOKENS, always WEIGHT_EVENT_KEY for CAPABILITY_WEIGHT (given or
  * not), refused for REQUEST_COUNT.
  */
 function validateTypeKey(type, raw) {
     const given = raw !== undefined && raw !== null;
-    if (type === 'UNITS') {
-        if (given && eventKey(raw) !== UNITS_EVENT_KEY) {
-            throw new MeterValidationError(`A UNITS meter adds up ${UNITS_EVENT_KEY}; its typeKey can't be changed`);
+    if (type === 'CAPABILITY_WEIGHT') {
+        if (given && eventKey(raw) !== WEIGHT_EVENT_KEY) {
+            throw new MeterValidationError(`A CAPABILITY_WEIGHT meter adds up ${WEIGHT_EVENT_KEY}; its typeKey can't be changed`);
         }
-        return UNITS_EVENT_KEY;
+        return WEIGHT_EVENT_KEY;
     }
     if (type !== 'TOKENS') {
         if (given) throw new MeterValidationError('typeKey applies only to a TOKENS meter');

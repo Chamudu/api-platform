@@ -3308,7 +3308,7 @@ td.ag-kinds { white-space: nowrap; }
 .ag-outcome-start > .cfg-form-card-desc { margin: 0 0 8px; }
 #ag-offer-status:empty { display: none; }
 
-/* An outcome: name, ID, units and meaning on one line, with its remove button. */
+/* An outcome: name, ID, weight and meaning on one line, with its remove button. */
 .ag-outcome-row {
   display: grid;
   grid-template-columns: 1.3fr 6.5rem 1.7fr auto;
@@ -3317,11 +3317,11 @@ td.ag-kinds { white-space: nowrap; }
   margin-bottom: 12px;
 }
 .ag-offer-group .ag-outcome-row > button { margin: 0 0 4px; }
-.ag-units-field .cfg-form-input[aria-invalid="true"] { border-color: var(--danger); }
-/* What one report costs on the agent's plans, under its units field. */
-.ag-units-price { display: block; margin-top: 6px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
-.ag-units-price:empty { display: none; }
-.ag-outcome-row > .ag-units-price { grid-column: 1 / -1; margin-top: -4px; }
+.ag-weight-field .cfg-form-input[aria-invalid="true"] { border-color: var(--danger); }
+/* What one report costs on the agent's plans, under its weight field. */
+.ag-weight-price { display: block; margin-top: 6px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.ag-weight-price:empty { display: none; }
+.ag-outcome-row > .ag-weight-price { grid-column: 1 / -1; margin-top: -4px; }
 /* A name with its ID under it: text that follows the name, an input after "Edit", or locked once saved. */
 .ag-name-cell { min-width: 0; }
 .ag-name-cell > label.cfg-form-group { margin-bottom: 0; }
@@ -3338,11 +3338,11 @@ td.ag-kinds { white-space: nowrap; }
 .ag-outcome-row { align-items: start; }
 .ag-offer-group .ag-outcome-row > button { margin: 27px 0 0; }
 
-/* The organization's Agent units meter: ready, missing (with a create button) or taken. */
-.ag-units-meter { display: block; margin: 0 0 14px; }
-.ag-units-meter:empty { display: none; }
-.ag-units-meter > button { margin-left: 4px; vertical-align: baseline; }
-.ag-units-meter-problem { color: var(--danger); }
+/* The organization's Capability weight meter: ready, missing (with a create button) or taken. */
+.ag-weight-meter { display: block; margin: 0 0 14px; }
+.ag-weight-meter:empty { display: none; }
+.ag-weight-meter > button { margin-left: 4px; vertical-align: baseline; }
+.ag-weight-meter-problem { color: var(--danger); }
 
 /* What each feature costs on each plan: a row per feature, a column per plan; scrolls sideways. */
 .ag-plan-charges:empty { display: none; }
@@ -3371,8 +3371,8 @@ td.ag-kinds { white-space: nowrap; }
 .ag-price-grid tbody th code { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
 .ag-price-grid .ag-charge-line { white-space: nowrap; }
 .ag-price-grid .ag-charge-model { color: var(--text-muted); font-size: 0.75rem; }
-.ag-price-grid thead .ag-charge-unit { font-weight: 400; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
-.ag-price-grid thead .ag-charge-unit:first-of-type { margin-top: 2px; color: var(--text-strong); }
+.ag-price-grid thead .ag-charge-weight { font-weight: 400; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.ag-price-grid thead .ag-charge-weight:first-of-type { margin-top: 2px; color: var(--text-strong); }
 /* Filter values a plan can use to price this agent differently. */
 .ag-filter-values { margin: 4px 0 0; }
 .ag-filter-values summary { cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--primary); }

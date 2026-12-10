@@ -16,7 +16,7 @@
  * under the License.
  */
 'use strict';
-const { reportFields, UNITS_METER } = require('../scripts/agent-metering');
+const { reportFields, WEIGHT_METER } = require('../scripts/agent-metering');
 
 /*
  * Display text for meters and prices, shared by the settings page and the API pages: "Requests",
@@ -26,14 +26,14 @@ const { reportFields, UNITS_METER } = require('../scripts/agent-metering');
 const METER_TYPE_LABELS = {
     REQUEST_COUNT: 'Requests',
     TOKENS: 'Tokens',
-    UNITS: 'Capability units',
+    CAPABILITY_WEIGHT: 'Capability weight',
 };
 
 // The unit one charge bills per, for "$0.01 per request".
 const METER_TYPE_UNITS = {
     REQUEST_COUNT: 'request',
     TOKENS: 'token',
-    UNITS: 'capability unit',
+    CAPABILITY_WEIGHT: 'capability weight',
 };
 
 const OPERATOR_LABELS = {
@@ -55,9 +55,9 @@ const COMPARE_SIGNS = {
     LESS_THAN_OR_EQUAL: '\u2264',
 };
 
-// The number a UNITS meter adds up: the units the platform works out from an agent's rate card
+// The number a CAPABILITY_WEIGHT meter adds up: the weight the platform works out from an agent's rate card
 // for each capability or outcome it reports. Fixed, so a reporter can never choose what is summed.
-const UNITS_EVENT_KEY = UNITS_METER.typeKey;
+const WEIGHT_EVENT_KEY = WEIGHT_METER.typeKey;
 
 // Our gateway's token counts: the keys the settings page suggests for a TOKENS meter, with their
 // labels. The first is a new TOKENS meter's key.
@@ -130,6 +130,6 @@ function priceName(meterName, filters) {
 }
 
 module.exports = {
-    METER_TYPE_LABELS, OPERATOR_LABELS, TOKEN_EVENT_KEYS, UNITS_EVENT_KEY, FILTER_PRESETS, meterTypeLabel, meterTypeUnit, meterUnit,
+    METER_TYPE_LABELS, OPERATOR_LABELS, TOKEN_EVENT_KEYS, WEIGHT_EVENT_KEY, FILTER_PRESETS, meterTypeLabel, meterTypeUnit, meterUnit,
     filterFieldsLabel, filterLabel, tokenKeyLabel, priceName,
 };

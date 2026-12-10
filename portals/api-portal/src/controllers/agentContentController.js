@@ -435,20 +435,20 @@ const loadAgent = async (req, res, next) => {
             }
         }
 
-        // The organization's Units meters: a plan price on any of them prices this agent's units.
-        let unitsMeters = [];
+        // The organization's weight meters: a plan price on any of them prices this agent's weight.
+        let weightMeters = [];
         if (discoverableCapabilities(metadata.agent).length) {
             try {
-                unitsMeters = agentMetering.unitsMeterIds(await meterDao.list(orgId));
+                weightMeters = agentMetering.weightMeterIds(await meterDao.list(orgId));
             } catch (error) {
                 logger.warn('Failed to load meters for the agent page', { error: error.message });
             }
         }
 
-        const pricing = agentPricingView.build(discoverableCapabilities(metadata.agent), subscriptionPlans, apiHandle, unitsMeters, subscriptions);
+        const pricing = agentPricingView.build(discoverableCapabilities(metadata.agent), subscriptionPlans, apiHandle, weightMeters, subscriptions);
         // A usage based plan's card says only how it is paid: its prices, which differ by capability,
         // outcome and meter, are in the plan pricing dialog the card opens. (Its headline would
-        // otherwise be a price per capability unit, which consumers never see.)
+        // otherwise be a price per capability weight, which consumers never see.)
         subscriptionPlans.forEach((plan) => {
             if (!plan.paid || !plan.pricing || plan.pricing.pricingType === 'FLAT_RATE') return;
             plan.pricePrefix = null;

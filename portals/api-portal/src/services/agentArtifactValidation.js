@@ -396,7 +396,7 @@ function validateMetadata(problems, metadata) {
     }
 }
 
-// The agent's rate card (Settings → Agents → Pricing: capabilities, outcomes and their units),
+// The agent's rate card (Settings → Agents → Pricing: capabilities, outcomes and their weight),
 // stored as one annotation and checked with the editor's own rules. Prices come from the plans,
 // so the rate card names none. With monetization off the editor is hidden and the annotation is
 // not shown anywhere, so it is kept as it is rather than blocking a save: the caller passes
@@ -414,7 +414,8 @@ function validateMetering(problems, annotations) {
         problems.invalid(field);
         return;
     }
-    const problem = agentMetering.validate(offer);
+    // A rate card saved before the rename (`units`) is read as its `weight`, as the editor reads it.
+    const problem = agentMetering.validate(agentMetering.upgrade(offer));
     if (problem) {
         problems.add(`Field '${field}' is invalid. ${problem}`);
     }

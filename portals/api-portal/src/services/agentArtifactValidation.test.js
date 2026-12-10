@@ -246,26 +246,26 @@ test('plans only when types includes API', () => {
     assert.deepEqual(ok(a2aApi(a2a(), { subscriptionPlans: ['Gold'] }), C).spec.subscriptionPlans, ['Gold']);
 });
 
-test('rate card: checked only with monetization on, with units and no prices of its own', () => {
+test('rate card: checked only with monetization on, with weight and no prices of its own', () => {
     const KEY = 'api-portal.wso2.com/agent-metering-v1';
     const FIELD = `metadata.annotations.${KEY}`;
     const offer = (capability) => ({ name: 'agent-a', annotations: { [KEY]: JSON.stringify({ discoverable: true, capabilities: [capability] }) } });
-    const outcome = (extra = {}) => ({ id: 'resolved', name: 'Resolved', description: '', units: 50, ...extra });
-    const cap = (extra = {}) => ({ id: 'triage', name: 'Triage', description: '', units: 2, outcomes: [outcome()], ...extra });
+    const outcome = (extra = {}) => ({ id: 'resolved', name: 'Resolved', description: '', weight: 50, ...extra });
+    const cap = (extra = {}) => ({ id: 'triage', name: 'Triage', description: '', weight: 2, outcomes: [outcome()], ...extra });
     // Plans no longer matter: the rate card names none, so any plan list is fine.
     const spec = a2aApi(a2a(), { subscriptionPlans: ['Gold'] });
     const on = { checkMetering: true };
 
     assert.ok(ok(spec, C, on, offer(cap())));
-    assert.ok(ok(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C, on, offer(cap({ units: undefined }))));
+    assert.ok(ok(a2aApi(a2a(), { subscriptionPlans: ['Silver'] }), C, on, offer(cap({ weight: undefined }))));
     rejects(spec, C, `Field '${FIELD}' is invalid. Give each capability an ID of up to 128 lowercase letters, digits, dots, hyphens or underscores, starting with a letter or digit.`,
         on, offer(cap({ id: 'Triage Invoices' })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of CU from 1 to 1,000,000.`,
-        on, offer(cap({ outcomes: [outcome({ units: undefined })] })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a whole number of CU from 1 to 1,000,000.`,
-        on, offer(cap({ outcomes: [outcome({ units: 1.5 })] })));
-    rejects(spec, C, `Field '${FIELD}' is invalid. Triage: give the base a whole number of CU from 1 to 1,000,000, or leave it empty.`,
-        on, offer(cap({ units: 0 })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a weight that is a whole number from 1 to 1,000,000.`,
+        on, offer(cap({ outcomes: [outcome({ weight: undefined })] })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage · Resolved: give the outcome a weight that is a whole number from 1 to 1,000,000.`,
+        on, offer(cap({ outcomes: [outcome({ weight: 1.5 })] })));
+    rejects(spec, C, `Field '${FIELD}' is invalid. Triage: give the base a weight that is a whole number from 1 to 1,000,000, or leave it empty.`,
+        on, offer(cap({ weight: 0 })));
     rejects(spec, C, `Field '${FIELD}' is invalid. Triage: prices now come from plans. Remove the capability’s rates.`,
         on, offer(cap({ rates: [] })));
     rejects(spec, C, `Field '${FIELD}' is invalid.`, on, { name: 'agent-a', annotations: { [KEY]: '{not json' } });

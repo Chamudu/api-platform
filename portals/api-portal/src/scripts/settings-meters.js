@@ -35,9 +35,9 @@
     try { return JSON.parse(document.getElementById('cfg-meter-modal').dataset.registry || '{}') || {}; } catch (e) { return {}; }
   }());
   var TOKEN_EVENT_KEY = registry.tokenEventKey || '';
-  // A Units meter always adds up this key, and its prices usually filter on the agent report fields.
-  var UNITS_EVENT_KEY = registry.unitsEventKey || '';
-  var UNITS_FILTER_FIELDS = registry.unitsFilterFields || [];
+  // A weight meter always adds up this key, and its prices usually filter on the agent report fields.
+  var WEIGHT_EVENT_KEY = registry.weightEventKey || '';
+  var WEIGHT_FILTER_FIELDS = registry.weightFilterFields || [];
   var PRESETS = registry.presets || [];
   var MAX_FILTER_FIELDS = registry.maxFilterFields || 10;
   var MAX_NAME_LENGTH = registry.maxNameLength || 40;
@@ -51,16 +51,16 @@
   function syncMeterType() {
     tokenKeyPicker.close(false);
     document.getElementById('mtr-token-row').style.display = meterType() === 'TOKENS' ? '' : 'none';
-    document.getElementById('mtr-units-row').style.display = meterType() === 'UNITS' ? '' : 'none';
+    document.getElementById('mtr-weight-row').style.display = meterType() === 'CAPABILITY_WEIGHT' ? '' : 'none';
     syncFilterFields();
   }
   // Switching to Tokens fills in the default Token key.
   document.getElementById('mtr-type').addEventListener('change', function () {
     document.getElementById('mtr-type-key').value = TOKEN_EVENT_KEY;
-    // Switching to Units with no filters yet offers the agent report fields: Agent ID, Capability ID, Outcome ID.
-    if (meterType() === 'UNITS' && filterRows().length === 0) {
+    // Switching to Capability weight with no filters yet offers the agent report fields: Agent ID, Capability ID, Outcome ID.
+    if (meterType() === 'CAPABILITY_WEIGHT' && filterRows().length === 0) {
       var list = document.getElementById('mtr-filters-list');
-      UNITS_FILTER_FIELDS.forEach(function (f) { list.appendChild(makeFilterRow(f.field, f.eventKey)); });
+      WEIGHT_FILTER_FIELDS.forEach(function (f) { list.appendChild(makeFilterRow(f.field, f.eventKey)); });
     }
     syncMeterType();
     tokenKeyPicker.showStart();
@@ -182,7 +182,7 @@
   document.getElementById('cfg-meter-modal-save').addEventListener('click', async function () {
     var displayName = v('mtr-display');
     if (!displayName) { await showAlert('Name is required.', 'error'); return; }
-    var typeKey = meterType() === 'TOKENS' ? v('mtr-type-key') : meterType() === 'UNITS' ? UNITS_EVENT_KEY : undefined;
+    var typeKey = meterType() === 'TOKENS' ? v('mtr-type-key') : meterType() === 'CAPABILITY_WEIGHT' ? WEIGHT_EVENT_KEY : undefined;
     if (typeKey === '') { await showAlert('Enter an event key.', 'error'); return; }
     if (filterRows().some(function (row) { return !rowName(row) || !rowKey(row); })) {
       await showAlert('Each filter needs a name and an event key.', 'error');

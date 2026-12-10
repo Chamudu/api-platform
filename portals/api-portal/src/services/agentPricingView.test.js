@@ -25,23 +25,23 @@ const Handlebars = require('handlebars');
 const view = require('./agentPricingView');
 
 const usage = (prices) => ({ pricingType: 'USAGE_BASED', currency: 'USD', billingPeriod: 'MONTH', prices });
-const perUnit = (unitAmount) => ({ meterId: 'agent-units', filters: [], pricingModel: 'PER_UNIT', unitAmount, unitQuantity: 1 });
+const perUnit = (unitAmount) => ({ meterId: 'capability-weight', filters: [], pricingModel: 'PER_UNIT', unitAmount, unitQuantity: 1 });
 const plans = [
     { id: 'free', displayName: 'Free', pricing: null },
     { id: 'pro', displayName: 'Pro', pricing: usage([perUnit('0.01')]) },
-    { id: 'grad', displayName: 'Grad', pricing: usage([{ meterId: 'agent-units', filters: [], pricingModel: 'GRADUATED',
+    { id: 'grad', displayName: 'Grad', pricing: usage([{ meterId: 'capability-weight', filters: [], pricingModel: 'GRADUATED',
         tiers: [{ upTo: 1000, unitAmount: '0', flatAmount: null }, { upTo: null, unitAmount: '0.01', flatAmount: null }] }]) },
 ];
 const caps = [
-    { id: 'convert', name: 'Convert document', description: 'Converts files', units: 2, outcomes: [
-        { id: 'pdf', name: 'To PDF', description: '', units: 50 },
-        { id: 'json', name: 'To JSON', description: '', units: 4 },
+    { id: 'convert', name: 'Convert document', description: 'Converts files', weight: 2, outcomes: [
+        { id: 'pdf', name: 'To PDF', description: '', weight: 50 },
+        { id: 'json', name: 'To JSON', description: '', weight: 4 },
     ] },
-    { id: 'triage', name: 'Triage', description: '', outcomes: [{ id: 'done', name: 'Done', description: '', units: 3 }] },
+    { id: 'triage', name: 'Triage', description: '', outcomes: [{ id: 'done', name: 'Done', description: '', weight: 3 }] },
 ];
 const find = (prices, plan) => prices.find((p) => p.plan === plan);
 
-test('opens on the first plan that prices agent units, or on the caller\'s own plan', () => {
+test('opens on the first plan that prices capability weight, or on the caller\'s own plan', () => {
     assert.deepEqual(view.build(caps, plans, 'support', [], []).plans.map((p) => [p.id, p.selected]),
         [['free', false], ['pro', true], ['grad', false]]);
     const mine = view.build(caps, plans, 'support', [], [{ policyName: 'grad' }]);
@@ -49,39 +49,39 @@ test('opens on the first plan that prices agent units, or on the caller\'s own p
     assert.equal(mine.plans.find((p) => p.id === 'grad').current, true);
 });
 
-test('each row is the full price of one use that ends with an outcome, the capability units included', () => {
+test('each row is the full price of one use that ends with an outcome, the base weight included', () => {
     const { capabilities } = view.build(caps, plans, 'support', [], []);
     const [convert, triage] = capabilities;
     // A use without an outcome gets no row: the outcomes say what a use costs.
-    assert.deepEqual(convert.rows.map((r) => [r.name, r.units]), [['To PDF', '52'], ['To JSON', '6']]);
+    assert.deepEqual(convert.rows.map((r) => [r.name, r.weight]), [['To PDF', '52'], ['To JSON', '6']]);
     const [pdf] = convert.rows;
     assert.deepEqual([find(pdf.prices, 'pro').text, find(pdf.prices, 'pro').note], ['$0.52', '']);
     assert.deepEqual([find(pdf.prices, 'free').text, find(pdf.prices, 'free').note], ['Included', '']);
     assert.deepEqual([find(pdf.prices, 'grad').text, find(pdf.prices, 'grad').note], ['$0.00–$0.52', 'by usage tier']);
-    // With units of its own, the capability's line is its base price: already in each outcome's.
+    // With weight of its own, the capability's line is its base price: already in each outcome's.
     assert.deepEqual([find(convert.head, 'pro').text, find(convert.head, 'pro').note], ['$0.02', 'base price, included']);
     // Where the plan includes capability use, the outcomes say so; the line has no price.
     assert.deepEqual([find(convert.head, 'free').text, find(convert.head, 'free').note], ['', '']);
-    // No units of its own: no price on its line, no "from"; its outcomes carry the prices.
-    assert.deepEqual(triage.rows.map((r) => [r.name, r.units]), [['Done', '3']]);
+    // No weight of its own: no price on its line, no "from"; its outcomes carry the prices.
+    assert.deepEqual(triage.rows.map((r) => [r.name, r.weight]), [['Done', '3']]);
     assert.deepEqual([find(triage.head, 'pro').text, find(triage.head, 'pro').note], ['', '']);
 });
 
-test('a capability with units and no outcomes is one line', () => {
-    const one = [{ id: 'm', name: 'Match', units: 4, outcomes: [] }];
+test('a capability with weight and no outcomes is one line', () => {
+    const one = [{ id: 'm', name: 'Match', weight: 4, outcomes: [] }];
     const [match] = view.build(one, plans, 's', [], []).capabilities;
-    assert.deepEqual([match.rows.length, match.units, find(match.head, 'pro').text], [0, '4', '$0.04']);
+    assert.deepEqual([match.rows.length, match.weight, find(match.head, 'pro').text], [0, '4', '$0.04']);
     assert.equal(find(match.head, 'pro').note, 'per use');
 });
 
 test('each plan gets a dialog panel: its fee, its capability prices, and its other meters', () => {
     const flat = { id: 'team', displayName: 'Team', pricing: { pricingType: 'FLAT_RATE', currency: 'USD', billingPeriod: 'MONTH', flatAmount: '20', prices: [] } };
     const requests = { meterId: 'requests', name: 'Requests', text: '$0.001 per request', tiers: null, hint: null };
-    const multi = { ...plans[1], priceSections: [{ meterId: 'agent-units', name: 'Agent units', text: 'x' }, requests] };
+    const multi = { ...plans[1], priceSections: [{ meterId: 'capability-weight', name: 'Capability weight', text: 'x' }, requests] };
     const { panels } = view.build(caps, [plans[0], multi, flat], 'support', [], [{ policyName: 'team' }]);
     assert.deepEqual(panels.map((p) => [p.id, p.billing, p.fee, p.current, p.selected]),
         [['free', 'No charge', null, false, false], ['pro', 'Billed monthly', null, false, false], ['team', 'Billed monthly', '$20.00 / month', true, true]]);
-    // The capability units meter is the Capability use section, not one of the other meters.
+    // The capability weight meter is the Capability use section, not one of the other meters.
     assert.deepEqual(panels[1].meters, [requests]);
     const [convert, triage] = panels[1].capabilities.list;
     assert.deepEqual([convert.price, convert.note], ['$0.02', 'base price, included']);
@@ -117,7 +117,7 @@ test('the plan pricing dialog has a tab and a panel per plan, and sections by me
     const requests = { meterId: 'requests', name: 'Requests', text: 'Graduated pricing',
         tiers: { headers: ['Requests', 'Per request'], rows: [{ cells: ['1–10', '$0.05'] }] }, hint: 'Requests in each tier are charged at that tier\'s price.' };
     const multi = { ...plans[1], priceSections: [requests] };
-    const one = [...caps, { id: 'm', name: 'Match', description: 'Matches orders', units: 4, outcomes: [] }];
+    const one = [...caps, { id: 'm', name: 'Match', description: 'Matches orders', weight: 4, outcomes: [] }];
     const html = partial('agent-plan-pricing')({ planPricing: view.build(one, [plans[0], multi], 'support', [], [{ policyName: 'free' }]) });
     assert.match(html, /role="tab" id="apd-tab-free"[^>]*aria-selected="true"[^>]*>Free<\/button>/);
     assert.match(html, /role="tab" id="apd-tab-pro"[^>]*aria-selected="false" tabindex="-1"/);
@@ -135,7 +135,7 @@ test('the plan pricing dialog has a tab and a panel per plan, and sections by me
     assert.match(html, /apd-card-name">Match<\/span>\s*<span class="apd-card-price">\$0\.04<small>per use<\/small>/);
     // A capability without a base price has no price of its own: no "from".
     assert.match(html, /<\/i>Triage<\/span>\s*<\/summary>/);
-    // Consumers see prices per use only: no CU, no "from" prices, no estimate.
+    // Consumers see prices per use only: no weight, no "from" prices, no estimate.
     assert.doesNotMatch(html, /\bCU\b|\bfrom \d|data-apd-estimate|agent-metering\.js/i);
     assert.match(html, /Preview prices · nothing is billed for capability use yet/);
     assert.match(html, /data-apd-subscribe="pro">Subscribe to Pro</);
@@ -153,9 +153,9 @@ test('the plan pricing dialog has a tab and a panel per plan, and sections by me
 
 test('a capability with outcomes folds behind an arrow; descriptions get their own column', () => {
     const outcomes = (n, described) => Array.from({ length: n }, (_, i) => ({ id: `o${i}`, name: `Outcome ${i}`,
-        description: described && i === 0 ? 'Returned as JSON' : '', units: 1 }));
+        description: described && i === 0 ? 'Returned as JSON' : '', weight: 1 }));
     const caps3 = [{ id: 'a', name: 'Alpha', outcomes: outcomes(7, true) }, { id: 'b', name: 'Beta', outcomes: outcomes(2, false) },
-        { id: 'c', name: 'Gamma', units: 2, outcomes: [] }];
+        { id: 'c', name: 'Gamma', weight: 2, outcomes: [] }];
     const built = view.build(caps3, [plans[1]], 'support', [], []);
     const [alpha, beta] = built.panels[0].capabilities.list;
     assert.deepEqual([built.panels[0].capabilities.open, alpha.described, beta.described], [true, true, false]);

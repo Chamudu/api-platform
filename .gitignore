@@ -178,3 +178,6 @@ portals/api-portal/target/
 # Spec Kit scaffolding, installed via `make install-spec-kit`
 .specify/
 .agents/skills/speckit-*/
+
+# Local notes, test tools and sample files
+_local/
